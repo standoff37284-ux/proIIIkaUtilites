@@ -424,18 +424,21 @@ class ProIIIkaUtilites:
             v = int(80 + (math.sin(self.phase) * 0.5 + 0.5) * 175)
             self.ui_canvas.itemconfig(self.card_items[0], outline=f"#{v:02x}{v:02x}{v:02x}")
 
-    def animate(self):
-pt = wintypes.POINT()
-user32.GetCursorPos(ctypes.byref(pt))
-lmb, rmb = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000), bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
-self.hue += 0.12
-if self.config["click_enabled"] and ((lmb and not self.lmb_down) or (rmb and not self.rmb_down)):
-col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["click_color"]
-self.spawn_burst(pt.x, pt.y, 24, 1.8, 6.0, col, random.randint(24, 40))
-self.lmb_down, self.rmb_down = lmb, rmb
-self.canvas.delete("all")
-if self.config["trail_enabled"]:
-col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["trail_color"]
+        def animate(self):
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        lmb, rmb = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000), bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
+        self.hue += 0.12
+
+        if self.config["click_enabled"] and ((lmb and not self.lmb_down) or (rmb and not self.rmb_down)):
+            col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["click_color"]
+            self.spawn_burst(pt.x, pt.y, 24, 1.8, 6.0, col, random.randint(24, 40))
+        self.lmb_down, self.rmb_down = lmb, rmb
+
+        self.canvas.delete("all")
+        if self.config["trail_enabled"]:
+            col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["trail_color"]
+
             if self.config.get("snow_particles", True):
                 if self.last_pos and math.hypot(pt.x - self.last_pos[0], pt.y - self.last_pos[1]) > 2:
                     self.spawn_burst(pt.x, pt.y, max(1, self.config["trail_length"] // 22), 0.4, 2.0, col, random.randint(20, 35))
