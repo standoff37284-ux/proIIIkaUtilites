@@ -265,45 +265,40 @@ class ProIIIkaUtilites:
             for i in range(1, len(self.points)):
                 ratio = i / len(self.points)
                 w = max(1, int(base_width * ratio))
-if self.config["rainbow_mode"]:
-col = self.hsv_to_hex(self.hue - (len(self.points) - i) * 0.15)
-else:
-col = self.config["trail_color"]
-x1, y1 = self.points[i - 1]
-x2, y2 = self.points[i]
-self.canvas.create_line(x1, y1, x2, y2, fill=col, width=w, capstyle=tk.ROUND)
-def draw_ripples(self):
-active_ripples = []
-for rp in self.ripples:
-rp["r"] += 3.5
-if rp["r"] < rp["max_r"]:
-r = rp["r"]
-w = max(1, int(3 * (1 - r / rp["max_r"])))
-self.canvas.create_oval(
-rp["x"] - r, rp["y"] - r, rp["x"] + r, rp["y"] + r,
-outline=self.config["click_color"], width=w
-)
-active_ripples.append(rp)
-self.ripples = active_ripples
-def animate(self):
-pt = wintypes.POINT()
-user32.GetCursorPos(ctypes.byref(pt))
-x, y = pt.x, pt.y
-lmb_now = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000)
-rmb_now = bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
-if self.config["click_enabled"]:
-if (lmb_now and not self.lmb_down) or (rmb_now and not self.rmb_down):
-self.ripples.append({"x": x, "y": y, "r": 5, "max_r": self.config["click_radius"]})
-self.lmb_down = lmb_now
-self.rmb_down = rmb_now
-self.canvas.delete("all")
-self.draw_trail(x, y)
-self.draw_ripples()
-self.root.after(16, self.animate)
-def on_close(self):
-self.save_config()
-self.overlay.destroy()
-self.root.destroy()
-if name == "main":
-app = ProIIIkaUtilites()
-app.root.mainloop()
+                col = self.hsv_to_hex(self.hue - (len(self.points) - i) * 0.15) if self.config["rainbow_mode"] else self.config["trail_color"]
+                self.canvas.create_line(self.points[i - 1][0], self.points[i - 1][1], self.points[i][0], self.points[i][1], fill=col, width=w, capstyle=tk.ROUND)
+
+    def draw_ripples(self):
+        active_ripples = []
+        for rp in self.ripples:
+            rp["r"] += 3.5
+            if rp["r"] < rp["max_r"]:
+                r = rp["r"]
+                w = max(1, int(3 * (1 - r / rp["max_r"])))
+                self.canvas.create_oval(rp["x"] - r, rp["y"] - r, rp["x"] + r, rp["y"] + r, outline=self.config["click_color"], width=w)
+                active_ripples.append(rp)
+        self.ripples = active_ripples
+
+    def animate(self):
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        x, y = pt.x, pt.y
+        lmb_now = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000)
+        rmb_now = bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
+        if self.config["click_enabled"] and ((lmb_now and not self.lmb_down) or (rmb_now and not self.rmb_down)):
+            self.ripples.append({"x": x, "y": y, "r": 5, "max_r": self.config["click_radius"]})
+        self.lmb_down = lmb_now
+        self.rmb_down = rmb_now
+        self.canvas.delete("all")
+        self.draw_trail(x, y)
+        self.draw_ripples()
+        self.root.after(16, self.animate)
+
+    def on_close(self):
+        self.save_config()
+        self.overlay.destroy()
+        self.root.destroy()
+
+if __name__ == "__main__":
+    app = ProIIIkaUtilites()
+    app.root.mainloop()
