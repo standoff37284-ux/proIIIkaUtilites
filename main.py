@@ -56,10 +56,10 @@ DEFAULT_CONFIG = {
 }
 
 def round_poly(canvas, x1, y1, x2, y2, r=24, **kw):
-    pts = [
+    pts = (
         x1+r, y1, x1+r, y1, x2-r, y1, x2-r, y1, x2, y1, x2, y1+r, x2, y1+r, x2, y2-r, x2, y2-r, x2, y2,
         x2-r, y2, x2-r, y2, x1+r, y2, x1+r, y2, x1, y2, x1, y2-r, x1, y2-r, x1, y1+r, x1, y1+r, x1, y1
-    ]
+    )
     return canvas.create_polygon(pts, smooth=True, **kw)
 
 def lerp_hex(c1, c2, t):
@@ -128,13 +128,16 @@ class ModernSlider(tk.Canvas):
         if x_pos > 11:
             round_poly(self, 8, 9, x_pos, 15, r=3, fill=self.accent, outline="")
         self.create_oval(x_pos - 7, 5, x_pos + 7, 19, fill="#FFFFFF", outline=self.accent, width=2)
+
 class ProIIIkaUtilites:
     def __init__(self):
         self.config = self.load_config()
-        self.points, self.particles, self.hue, self.phase = [], [], 0.0, 0.0
+        self.points = list()
+        self.particles = list()
+        self.hue, self.phase = 0.0, 0.0
         self.lmb_down, self.rmb_down, self.tab, self.last_pos = False, False, "main", None
         self.drag_x, self.drag_y = 0, 0
-        self.card_items = []
+        self.hero_poly = None
 
         self.root = tk.Tk()
         self.root.title(APP_NAME)
@@ -180,9 +183,7 @@ class ProIIIkaUtilites:
         self.drag_x, self.drag_y = e.x, e.y
 
     def do_drag(self, e):
-        x = self.root.winfo_x() + e.x - self.drag_x
-        y = self.root.winfo_y() + e.y - self.drag_y
-        self.root.geometry(f"+{x}+{y}")
+        self.root.geometry(f"+{self.root.winfo_x() + e.x - self.drag_x}+{self.root.winfo_y() + e.y - self.drag_y}")
 
     def load_config(self):
         if os.path.exists(CONFIG_FILE):
@@ -239,89 +240,76 @@ class ProIIIkaUtilites:
             self.auto_btn.set_props(text="+ Добавить в автозапуск", fill=p["glass"], fg=p["text"])
 
     def add_glass_card(self, y, h, p, is_hero=False):
-        poly = round_poly(self.ui_canvas, 22, y, self.W - 22, y + h, r=24, fill=p["card"], outline=p["border"], width=1)
-        if is_hero:
-            self.card_items.append(poly)
-        frm = tk.Frame(self.ui_canvas, bg=p["card"])
-        self.ui_canvas.create_window(self.W // 2, y + h // 2, window=frm, width=self.W - 68, height=h - 16)
-        return frm
-
-    def build_ui(self):
-        for w in self.ui_canvas.winfo_children():
-            w.destroy()
-        self.ui_canvas.delete("all")
-        self.card_items = []
-        p = self.get_palette()
-        accent_fg = self.get_fg(p["accent"])
-
-        round_poly(self.ui_canvas, 2, 2, self.W - 2, self.H - 2, r=32, fill=p["bg"], outline=p["border"], width=1)
-
-        top = tk.Frame(self.ui_canvas, bg=p["bg"])
-        self.ui_canvas.create_window(self.W // 2, 34, window=top, width=self.W - 48, height=36)
-        top.bind("<Button-1>", self.start_drag)
-        top.bind("<B1-Motion>", self.do_drag)
-
-        title_lbl = tk.Label(top, text="✳ proIIIkaUtilites", font=("Georgia", 14, "bold"), fg=p["text"], bg=p["bg"])
-        title_lbl.pack(side="left")
-        title_lbl.bind("<Button-1>", self.start_drag)
-        title_lbl.bind("<B1-Motion>", self.do_drag)
-
-        close_b = tk.Label(top, text="✕", font=("Segoe UI", 11, "bold"), fg=p["muted"], bg=p["bg"], cursor="hand2", padx=8)
-        close_b.pack(side="right")
-        close_b.bind("<Button-1>", lambda e: self.on_close())
-
-        min_b = tk.Label(top, text="—", font=("Segoe UI", 11, "bold"), fg=p["muted"], bg=p["bg"], cursor="hand2", padx=8)
-        min_b.pack(side="right")
-        min_b.bind("<Button-1>", lambda e: self.minimize_win())
-
-        nav = tk.Frame(self.ui_canvas, bg=p["bg"])
-        self.ui_canvas.create_window(self.W // 2, 82, window=nav, width=self.W - 44, height=38)
-        PillButton(nav, "Настройки", p["bg"], p["accent"] if self.tab == "main" else p["card"], accent_fg if self.tab == "main" else p["muted"], lambda: self.set_tab("main"), w=172, h=36, r=18).pack(side="left")
-        PillButton(nav, "Темы оформления", p["bg"], p["accent"] if self.tab == "themes" else p["card"], accent_fg if self.tab == "themes" else p["muted"], lambda: self.set_tab("themes"), w=172, h=36, r=18).pack(side="right")
-
-        if self.tab == "themes":
-            y_pos = 122
-            for k, info in THEMES.items():
-                c = self.add_glass_card(y_pos, 84, p)
-                box = tk.Frame(c, bg=p["card"])
-                box.pack(side="left", fill="both", expand=True, pady=6)
-                tk.Label(box, text=info["title"], font=("Segoe UI", 10, "bold"), fg=p["text"], bg=p["card"]).pack(anchor="w")
-                tk.Label(box, text=info["desc"], font=("Segoe UI", 8), fg=p["muted"], bg=p["card"]).pack(anchor="w", pady=(2, 0))
-                active = (self.config.get("theme") == k and not self.config.get("custom_accent"))
-                PillButton(c, "Активна" if active else "Выбрать", p["card"], p["accent"] if active else p["glass"], accent_fg if active else p["text"], lambda name=k: self.apply_theme(name), w=84, h=32, r=16).pack(side="right")
-                y_pos += 96
-            p_btn = tk.Frame(self.ui_canvas, bg=p["bg"])
-            self.ui_canvas.create_window(self.W // 2, y_pos + 24, window=p_btn, width=self.W - 44, height=40)
-            PillButton(p_btn, "Выбрать свой акцентный цвет", p["bg"], p["glass"], p["text"], self.pick_accent, w=self.W - 44, h=38, r=19, outline=p["border"]).pack()
-            return
-
-        hero = self.add_glass_card(118, 118, p, is_hero=True)
-        self.name_lbl = tk.Label(hero, text=self.config["user_name"], font=("Georgia", 22, "bold"), fg=p["text"], bg=p["card"])
-        self.name_lbl.pack(pady=(6, 10))
-        row = tk.Frame(hero, bg=p["card"])
-        row.pack()
-        self.name_in = tk.Entry(row, font=("Segoe UI", 9), bg=p["glass"], fg=p["text"], insertbackground=p["accent"], relief="flat", width=18, justify="center")
-        self.name_in.insert(0, self.config["user_name"])
-        self.name_in.pack(side="left", ipady=5, padx=(0, 8))
-        PillButton(row, "Сохранить", p["card"], p["accent"], accent_fg, self.save_name, w=92, h=30, r=15).pack(side="left")
-
-        c1 = self.add_glass_card(250, 206, p)
-        r1 = tk.Frame(c1, bg=p["card"])
-        r1.pack(fill="x", pady=(4, 6))
-        tk.Label(r1, text="Эффекты курсора", font=("Segoe UI", 10, "bold"), fg=p["text"], bg=p["card"]).pack(side="left")
-        ModernSwitch(r1, p["card"], p["glass"], p["accent"], self.config["trail_enabled"], lambda v: self.set_cfg("trail_enabled", v)).pack(side="right")
-
-        r2 = tk.Frame(c1, bg=p["card"])
-        r2.pack(fill="x", pady=4)
-        tk.Label(r2, text="Физика снежинок", font=("Segoe UI", 9), fg=p["muted"], bg=p["card"]).pack(side="left")
-        ModernSwitch(r2, p["card"], p["glass"], p["accent"], self.config.get("snow_particles", True), lambda v: self.set_cfg("snow_particles", v)).pack(side="right")
-
-        r3 = tk.Frame(c1, bg=p["card"])
-        r3.pack(fill="x", pady=4)
-        tk.Label(r3, text="RGB перелив", font=("Segoe UI", 9), fg=p["muted"], bg=p["card"]).pack(side="left")
-        ModernSwitch(r3, p["card"], p["glass"], p["accent"], self.config["rainbow_mode"], lambda v: self.set_cfg("rainbow_mode", v)).pack(side="right")
-
-        tk.Label(c1, text="Интенсивность следа", font=("Segoe UI", 8), fg=p["muted"], bg=p["card"]).pack(anchor="w", pady=(4, 0))
+poly = round_poly(self.ui_canvas, 22, y, self.W - 22, y + h, r=24, fill=p["card"], outline=p["border"], width=1)
+if is_hero:
+self.hero_poly = poly
+frm = tk.Frame(self.ui_canvas, bg=p["card"])
+self.ui_canvas.create_window(self.W // 2, y + h // 2, window=frm, width=self.W - 68, height=h - 16)
+return frm
+def build_ui(self):
+for w in self.ui_canvas.winfo_children():
+w.destroy()
+self.ui_canvas.delete("all")
+self.hero_poly = None
+p = self.get_palette()
+accent_fg = self.get_fg(p["accent"])
+self.bg_poly = round_poly(self.ui_canvas, 2, 2, self.W - 2, self.H - 2, r=32, fill=p["bg"], outline=p["border"], width=1)
+top = tk.Frame(self.ui_canvas, bg=p["bg"])
+self.ui_canvas.create_window(self.W // 2, 34, window=top, width=self.W - 48, height=36)
+top.bind("", self.start_drag)
+top.bind("", self.do_drag)
+title_lbl = tk.Label(top, text="✳ proIIIkaUtilites", font=("Georgia", 14, "bold"), fg=p["text"], bg=p["bg"])
+title_lbl.pack(side="left")
+title_lbl.bind("", self.start_drag)
+title_lbl.bind("", self.do_drag)
+close_b = tk.Label(top, text="✕", font=("Segoe UI", 11, "bold"), fg=p["muted"], bg=p["bg"], cursor="hand2", padx=8)
+close_b.pack(side="right")
+close_b.bind("", lambda e: self.on_close())
+min_b = tk.Label(top, text="—", font=("Segoe UI", 11, "bold"), fg=p["muted"], bg=p["bg"], cursor="hand2", padx=8)
+min_b.pack(side="right")
+min_b.bind("", lambda e: self.minimize_win())
+nav = tk.Frame(self.ui_canvas, bg=p["bg"])
+self.ui_canvas.create_window(self.W // 2, 82, window=nav, width=self.W - 44, height=38)
+PillButton(nav, "Настройки", p["bg"], p["accent"] if self.tab == "main" else p["card"], accent_fg if self.tab == "main" else p["muted"], lambda: self.set_tab("main"), w=172, h=36, r=18).pack(side="left")
+PillButton(nav, "Темы оформления", p["bg"], p["accent"] if self.tab == "themes" else p["card"], accent_fg if self.tab == "themes" else p["muted"], lambda: self.set_tab("themes"), w=172, h=36, r=18).pack(side="right")
+if self.tab == "themes":
+y_pos = 122
+for k, info in THEMES.items():
+c = self.add_glass_card(y_pos, 84, p)
+box = tk.Frame(c, bg=p["card"])
+box.pack(side="left", fill="both", expand=True, pady=6)
+tk.Label(box, text=info["title"], font=("Segoe UI", 10, "bold"), fg=p["text"], bg=p["card"]).pack(anchor="w")
+tk.Label(box, text=info["desc"], font=("Segoe UI", 8), fg=p["muted"], bg=p["card"]).pack(anchor="w", pady=(2, 0))
+active = (self.config.get("theme") == k and not self.config.get("custom_accent"))
+PillButton(c, "Активна" if active else "Выбрать", p["card"], p["accent"] if active else p["glass"], accent_fg if active else p["text"], lambda name=k: self.apply_theme(name), w=84, h=32, r=16).pack(side="right")
+y_pos += 96
+p_btn = tk.Frame(self.ui_canvas, bg=p["bg"])
+self.ui_canvas.create_window(self.W // 2, y_pos + 24, window=p_btn, width=self.W - 44, height=40)
+PillButton(p_btn, "Выбрать свой акцентный цвет", p["bg"], p["glass"], p["text"], self.pick_accent, w=self.W - 44, h=38, r=19, outline=p["border"]).pack()
+return
+hero = self.add_glass_card(118, 118, p, is_hero=True)
+self.name_lbl = tk.Label(hero, text=self.config["user_name"], font=("Georgia", 22, "bold"), fg=p["text"], bg=p["card"])
+self.name_lbl.pack(pady=(6, 10))
+row = tk.Frame(hero, bg=p["card"])
+row.pack()
+self.name_in = tk.Entry(row, font=("Segoe UI", 9), bg=p["glass"], fg=p["text"], insertbackground=p["accent"], relief="flat", width=18, justify="center")
+self.name_in.insert(0, self.config["user_name"])
+self.name_in.pack(side="left", ipady=5, padx=(0, 8))
+PillButton(row, "Сохранить", p["card"], p["accent"], accent_fg, self.save_name, w=92, h=30, r=15).pack(side="left")
+c1 = self.add_glass_card(250, 206, p)
+r1 = tk.Frame(c1, bg=p["card"])
+r1.pack(fill="x", pady=(4, 6))
+tk.Label(r1, text="Эффекты курсора", font=("Segoe UI", 10, "bold"), fg=p["text"], bg=p["card"]).pack(side="left")
+ModernSwitch(r1, p["card"], p["glass"], p["accent"], self.config["trail_enabled"], lambda v: self.set_cfg("trail_enabled", v)).pack(side="right")
+r2 = tk.Frame(c1, bg=p["card"])
+r2.pack(fill="x", pady=4)
+tk.Label(r2, text="Физика снежинок", font=("Segoe UI", 9), fg=p["muted"], bg=p["card"]).pack(side="left")
+ModernSwitch(r2, p["card"], p["glass"], p["accent"], self.config.get("snow_particles", True), lambda v: self.set_cfg("snow_particles", v)).pack(side="right")
+r3 = tk.Frame(c1, bg=p["card"])
+r3.pack(fill="x", pady=4)
+tk.Label(r3, text="RGB перелив", font=("Segoe UI", 9), fg=p["muted"], bg=p["card"]).pack(side="left")
+ModernSwitch(r3, p["card"], p["glass"], p["accent"], self.config["rainbow_mode"], lambda v: self.set_cfg("rainbow_mode", v)).pack(side="right")
+tk.Label(c1, text="Интенсивность следа", font=("Segoe UI", 8), fg=p["muted"], bg=p["card"]).pack(anchor="w", pady=(4, 0))
 ModernSlider(c1, p["card"], p["glass"], p["accent"], self.config["trail_length"], 10, 80, lambda v: self.set_cfg("trail_length", v), w=328).pack()
 self.t_col_btn = PillButton(c1, "Цвет частиц / шлейфа", p["card"], self.config["trail_color"], self.get_fg(self.config["trail_color"]), self.pick_trail_col, w=328, h=30, r=15)
 self.t_col_btn.pack(pady=(6, 0))
@@ -336,144 +324,128 @@ bot = tk.Frame(self.ui_canvas, bg=p["bg"])
 self.ui_canvas.create_window(self.W // 2, 605, window=bot, width=self.W - 44, height=40)
 self.auto_btn = PillButton(bot, "", p["bg"], p["glass"], p["text"], self.toggle_autostart, w=self.W - 44, h=38, r=19, outline=p["border"])
 self.auto_btn.pack()
-self.refresh_autostart()```python
-    def minimize_win(self):
-        self.root.overrideredirect(False)
-        self.root.iconify()
-        self.root.bind("<Map>", self.restore_win)
-
-    def restore_win(self, _=None):
-        if self.root.state() == "normal":
-            self.root.overrideredirect(True)
-            self.root.unbind("<Map>")
-
-    def set_tab(self, t):
-        self.tab = t
-        self.build_ui()
-
-    def apply_theme(self, name):
-        self.config["theme"], self.config["custom_accent"] = name, ""
-        self.save_config()
-        self.build_ui()
-
-    def pick_accent(self):
-        c = colorchooser.askcolor(title="Акцентный цвет")[1]
-        if c:
-            self.config["custom_accent"] = c
-            self.save_config()
-            self.build_ui()
-
-    def save_name(self):
-        val = self.name_in.get().strip()
-        if val:
-            self.config["user_name"] = val
-            self.name_lbl.config(text=val)
-            self.save_config()
-
-    def set_cfg(self, k, v):
-        self.config[k] = v
-        self.save_config()
-
-    def pick_trail_col(self):
-        c = colorchooser.askcolor(title="Цвет частиц")[1]
-        if c:
-            self.set_cfg("trail_color", c)
-            self.t_col_btn.set_props(fill=c, fg=self.get_fg(c))
-
-    def pick_click_col(self):
-        c = colorchooser.askcolor(title="Цвет взрыва")[1]
-        if c:
-            self.set_cfg("click_color", c)
-            self.c_col_btn.set_props(fill=c, fg=self.get_fg(c))
-
-    def hsv_to_hex(self, h):
-        r, g, b = int((math.sin(h)*0.5+0.5)*255), int((math.sin(h+2.094)*0.5+0.5)*255), int((math.sin(h+4.188)*0.5+0.5)*255)
-        return f"#{r:02x}{g:02x}{b:02x}"
-
-    def spawn_burst(self, x, y, cnt, smin, smax, col, lmax):
-        for _ in range(cnt):
-            a, s = random.uniform(0, math.pi * 2), random.uniform(smin, smax)
-            self.particles.append({"x": float(x), "y": float(y), "vx": math.cos(a)*s, "vy": math.sin(a)*s, "r": random.uniform(2.0, 4.2), "life": lmax, "max": lmax, "col": col})
-
-    def update_bg_fx(self):
-        p = self.get_palette()
-        live = p.get("live")
-        self.ui_canvas.delete("wave_fx")
-        if live == "wave":
-            self.phase += 0.04
-            cx = self.W // 2 + math.sin(self.phase) * 70
-            cy = 240 + math.cos(self.phase * 0.7) * 60
-            glow = lerp_hex(p["glow1"], p["glow2"], math.sin(self.phase * 0.5) * 0.5 + 0.5)
-            for i in range(6, 0, -1):
-                rad = i * 32
-                col = lerp_hex(p["bg"], glow, (7 - i) / 7)
-                self.ui_canvas.create_oval(cx - rad, cy - rad, cx + rad, cy + rad, fill=col, outline="", tags="wave_fx")
-            self.ui_canvas.tag_lower("wave_fx")
-            self.ui_canvas.tag_lower(self.ui_canvas.find_all()[0])
-        elif live == "snow":
-            for s in self.snowflakes:
-                s["y"], s["x"] = s["y"] + s["s"], s["x"] + s["dx"]
-                if s["y"] > self.H - 10: s["y"], s["x"] = 10, random.randint(20, self.W - 20)
-                self.ui_canvas.create_oval(s["x"]-s["r"], s["y"]-s["r"], s["x"]+s["r"], s["y"]+s["r"], fill="#E0F2FE", outline="", tags="wave_fx")
-            self.ui_canvas.tag_lower("wave_fx")
-            self.ui_canvas.tag_lower(self.ui_canvas.find_all()[0])
-        elif live == "pulse" and self.card_items:
-            self.phase += 0.08
-            v = int(80 + (math.sin(self.phase) * 0.5 + 0.5) * 175)
-            self.ui_canvas.itemconfig(self.card_items[0], outline=f"#{v:02x}{v:02x}{v:02x}")
-
-    def animate(self):
-        pt = wintypes.POINT()
-        user32.GetCursorPos(ctypes.byref(pt))
-        lmb, rmb = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000), bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
-        self.hue += 0.12
-        if self.config["click_enabled"] and ((lmb and not self.lmb_down) or (rmb and not self.rmb_down)):
-            col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["click_color"]
-            self.spawn_burst(pt.x, pt.y, 24, 1.8, 6.0, col, random.randint(24, 40))
-        self.lmb_down, self.rmb_down = lmb, rmb
-        self.canvas.delete("all")
-        if self.config["trail_enabled"]:
-            col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["trail_color"]
-            if self.config.get("snow_particles", True):
-                if self.last_pos and math.hypot(pt.x - self.last_pos[0], pt.y - self.last_pos[1]) > 2:
-                    self.spawn_burst(pt.x, pt.y, max(1, self.config["trail_length"] // 22), 0.4, 2.0, col, random.randint(20, 35))
-            else:
-                self.points.append((pt.x, pt.y))
-                self.points = self.points[-self.config["trail_length"]:]
-                for i in range(1, len(self.points)):
-                    w = max(1, int(6 * (i / len(self.points))))
-                    c_seg = self.hsv_to_hex(self.hue - (len(self.points) - i) * 0.15) if self.config["rainbow_mode"] else col
-                    self.canvas.create_line(self.points[i-1][0], self.points[i-1][1], self.points[i][0], self.points[i][1], fill=c_seg, width=w, capstyle=tk.ROUND)
-        else:
-            self.points.clear()
-        self.last_pos = (pt.x, pt.y)
-
-        alive = []
-        for f in self.particles:
-            f["x"] += f["vx"]
-            f["y"] += f["vy"]
-            f["vy"] += 0.07
-            f["vx"] *= 0.96
-            f["life"] -= 1
-            if f["life"] > 0:
-                r = f["r"] * (f["life"] / f["max"])
-                if r >= 0.6:
-                    px, py = f["x"], f["y"]
-                    self.canvas.create_oval(px - r, py - r, px + r, py + r, fill=f["col"], outline="")
-                    if r > 2.2:
-                        self.canvas.create_line(px - r*1.4, py, px + r*1.4, py, fill="#FFFFFF", width=1)
-                        self.canvas.create_line(px, py - r*1.4, px, py + r*1.4, fill="#FFFFFF", width=1)
-                alive.append(f)
-        self.particles = alive[-250:]
-
-        self.update_bg_fx()
-        self.root.after(16, self.animate)
-
-    def on_close(self):
-        self.save_config()
-        self.overlay.destroy()
-        self.root.destroy()
-
-if __name__ == "__main__":
-    app = ProIIIkaUtilites()
-    app.root.mainloop()
+self.refresh_autostart()
+def minimize_win(self):
+self.root.overrideredirect(False)
+self.root.iconify()
+self.root.bind("", self.restore_win)
+def restore_win(self, _=None):
+if self.root.state() == "normal":
+self.root.overrideredirect(True)
+self.root.unbind("")
+def set_tab(self, t):
+self.tab = t
+self.build_ui()
+def apply_theme(self, name):
+self.config["theme"], self.config["custom_accent"] = name, ""
+self.save_config()
+self.build_ui()
+def pick_accent(self):
+c = colorchooser.askcolor(title="Акцентный цвет")[1]
+if c:
+self.config["custom_accent"] = c
+self.save_config()
+self.build_ui()
+def save_name(self):
+val = self.name_in.get().strip()
+if val:
+self.config["user_name"] = val
+self.name_lbl.config(text=val)
+self.save_config()
+def set_cfg(self, k, v):
+self.config[k] = v
+self.save_config()
+def pick_trail_col(self):
+c = colorchooser.askcolor(title="Цвет частиц")[1]
+if c:
+self.set_cfg("trail_color", c)
+self.t_col_btn.set_props(fill=c, fg=self.get_fg(c))
+def pick_click_col(self):
+c = colorchooser.askcolor(title="Цвет взрыва")[1]
+if c:
+self.set_cfg("click_color", c)
+self.c_col_btn.set_props(fill=c, fg=self.get_fg(c))
+def hsv_to_hex(self, h):
+r, g, b = int((math.sin(h)*0.5+0.5)*255), int((math.sin(h+2.094)*0.5+0.5)*255), int((math.sin(h+4.188)*0.5+0.5)*255)
+return f"#{r:02x}{g:02x}{b:02x}"
+def spawn_burst(self, x, y, cnt, smin, smax, col, lmax):
+for _ in range(cnt):
+a, s = random.uniform(0, math.pi * 2), random.uniform(smin, smax)
+self.particles.append({"x": float(x), "y": float(y), "vx": math.cos(a)*s, "vy": math.sin(a)*s, "r": random.uniform(2.0, 4.2), "life": lmax, "max": lmax, "col": col})
+def update_bg_fx(self):
+p = self.get_palette()
+live = p.get("live")
+self.ui_canvas.delete("wave_fx")
+if live == "wave":
+self.phase += 0.04
+cx = self.W // 2 + math.sin(self.phase) * 70
+cy = 240 + math.cos(self.phase * 0.7) * 60
+glow = lerp_hex(p["glow1"], p["glow2"], math.sin(self.phase * 0.5) * 0.5 + 0.5)
+for i in range(6, 0, -1):
+rad = i * 32
+col = lerp_hex(p["bg"], glow, (7 - i) / 7)
+self.ui_canvas.create_oval(cx - rad, cy - rad, cx + rad, cy + rad, fill=col, outline="", tags="wave_fx")
+self.ui_canvas.tag_lower("wave_fx")
+self.ui_canvas.tag_lower(self.bg_poly)
+elif live == "snow":
+for s in self.snowflakes:
+s["y"], s["x"] = s["y"] + s["s"], s["x"] + s["dx"]
+if s["y"] > self.H - 10: s["y"], s["x"] = 10, random.randint(20, self.W - 20)
+self.ui_canvas.create_oval(s["x"]-s["r"], s["y"]-s["r"], s["x"]+s["r"], s["y"]+s["r"], fill="#E0F2FE", outline="", tags="wave_fx")
+self.ui_canvas.tag_lower("wave_fx")
+self.ui_canvas.tag_lower(self.bg_poly)
+elif live == "pulse" and self.hero_poly:
+self.phase += 0.08
+v = int(80 + (math.sin(self.phase) * 0.5 + 0.5) * 175)
+self.ui_canvas.itemconfig(self.hero_poly, outline=f"#{v:02x}{v:02x}{v:02x}")
+def animate(self):
+pt = wintypes.POINT()
+user32.GetCursorPos(ctypes.byref(pt))
+lmb, rmb = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000), bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
+self.hue += 0.12
+if self.config["click_enabled"] and ((lmb and not self.lmb_down) or (rmb and not self.rmb_down)):
+col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["click_color"]
+self.spawn_burst(pt.x, pt.y, 24, 1.8, 6.0, col, random.randint(24, 40))
+self.lmb_down, self.rmb_down = lmb, rmb
+self.canvas.delete("all")
+if self.config["trail_enabled"]:
+col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["trail_color"]
+if self.config.get("snow_particles", True):
+if self.last_pos and math.hypot(pt.x - self.last_pos[0], pt.y - self.last_pos[1]) > 2:
+self.spawn_burst(pt.x, pt.y, max(1, self.config["trail_length"] // 22), 0.4, 2.0, col, random.randint(20, 35))
+else:
+self.points.append((pt.x, pt.y))
+self.points = self.points[-self.config["trail_length"]:]
+for i in range(1, len(self.points)):
+w = max(1, int(6 * (i / len(self.points))))
+c_seg = self.hsv_to_hex(self.hue - (len(self.points) - i) * 0.15) if self.config["rainbow_mode"] else col
+self.canvas.create_line(self.points[i-1][0], self.points[i-1][1], self.points[i][0], self.points[i][1], fill=c_seg, width=w, capstyle=tk.ROUND)
+else:
+self.points.clear()
+self.last_pos = (pt.x, pt.y)
+alive = list()
+for f in self.particles:
+f["x"] += f["vx"]
+f["y"] += f["vy"]
+f["vy"] += 0.07
+f["vx"] = 0.96
+f["life"] -= 1
+if f["life"] > 0:
+r = f["r"] * (f["life"] / f["max"])
+if r >= 0.6:
+px, py = f["x"], f["y"]
+self.canvas.create_oval(px - r, py - r, px + r, py + r, fill=f["col"], outline="")
+if r > 2.2:
+self.canvas.create_line(px - r1.4, py, px + r1.4, py, fill="#FFFFFF", width=1)
+self.canvas.create_line(px, py - r1.4, px, py + r*1.4, fill="#FFFFFF", width=1)
+alive.append(f)
+self.particles = alive[-250:]
+self.update_bg_fx()
+self.root.after(16, self.animate)
+def on_close(self):
+self.save_config()
+self.overlay.destroy()
+self.root.destroy()
+if name == "main":
+app = ProIIIkaUtilites()
+app.root.mainloop()
