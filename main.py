@@ -424,7 +424,7 @@ class ProIIIkaUtilites:
             v = int(80 + (math.sin(self.phase) * 0.5 + 0.5) * 175)
             self.ui_canvas.itemconfig(self.card_items[0], outline=f"#{v:02x}{v:02x}{v:02x}")
 
-                    def animate(self):
+    def animate(self):
             pt = wintypes.POINT()
             user32.GetCursorPos(ctypes.byref(pt))
             lmb, rmb = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000), bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
