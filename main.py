@@ -449,7 +449,7 @@ class ProIIIkaUtilites:
                     w = max(1, int(6 * (i / len(self.points))))
                     c_seg = self.hsv_to_hex(self.hue - (len(self.points) - i) * 0.15) if self.config["rainbow_mode"] else col
                     self.canvas.create_line(self.points[i-1][0], self.points[i-1][1], self.points[i][0], self.points[i][1], fill=c_seg, width=w, capstyle=tk.ROUND)
-        else:
+         else:
             self.points.clear()
         self.last_pos = (pt.x, pt.y)
 
