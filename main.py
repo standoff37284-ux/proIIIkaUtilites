@@ -1,5 +1,4 @@
 import tkinter as tk
-from tkinter import colorchooser
 import ctypes
 from ctypes import wintypes
 import math
@@ -8,6 +7,8 @@ import os
 import sys
 import winreg
 import random
+import threading
+import webview
 
 user32 = ctypes.windll.user32
 GWL_EXSTYLE = -20
@@ -22,196 +23,410 @@ CONFIG_FILE = "proIIIka_config.json"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 WIN_TRANS = "#010101"
 
-PAL = {
-    "bg_top": "#060D1A",
-    "bg_bot": "#0D1F3C",
-    "aurora": "#123C69",
-    "glass": "#11223D",
-    "glass_hi": "#183054",
-    "border": "#2B5288",
-    "accent": "#38BDF8",
-    "gold": "#FBBF24",
-    "text": "#F0F9FF",
-    "muted": "#8CB4D9",
-    "snow_cap": "#E0F2FE"
-}
-
-PRESETS = {
-    "ice": {"label": "❄️ Ледяной", "trail": "#38BDF8", "click": "#E0F2FE", "rainbow": False, "power": 42},
-    "festive": {"label": "🎄 Праздник", "trail": "#FBBF24", "click": "#EF4444", "rainbow": False, "power": 55},
-    "aurora": {"label": "✨ Сияние", "trail": "#34D399", "click": "#A78BFA", "rainbow": True, "power": 50}
-}
-
 DEFAULT_CONFIG = {
     "preset": "ice",
     "trail_enabled": True,
-    "trail_power": 42,
+    "trail_power": 45,
     "trail_color": "#38BDF8",
     "rainbow_mode": False,
     "click_enabled": True,
     "click_color": "#E0F2FE"
 }
 
-def round_poly(canvas, x1, y1, x2, y2, r=26, **kw):
-    pts = (
-        x1+r, y1, x1+r, y1, x2-r, y1, x2-r, y1, x2, y1, x2, y1+r, x2, y1+r, x2, y2-r, x2, y2-r, x2, y2,
-        x2-r, y2, x2-r, y2, x1+r, y2, x1+r, y2, x1, y2, x1, y2-r, x1, y2-r, x1, y1+r, x1, y1+r, x1, y1
-    )
-    return canvas.create_polygon(pts, smooth=True, **kw)
+HTML_UI = r"""<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Segoe UI', system-ui, sans-serif; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; color: #F0F9FF; }
+  .window {
+    position: relative; width: 100%; height: 100%; border-radius: 28px; overflow: hidden;
+    background: radial-gradient(circle at 50% 28%, #1E2952 0%, #0F172A 55%, #070B14 100%);
+    border: 1px solid rgba(148, 197, 255, 0.22);
+    display: flex; flex-direction: column; padding: 14px 20px 18px;
+  }
+  #snow-bg { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+  .garland {
+    position: absolute; top: -4px; left: 0; width: 100%; height: 34px; pointer-events: none; z-index: 2;
+    display: flex; justify-content: space-around; padding: 0 18px;
+  }
+  .bulb {
+    width: 8px; height: 12px; border-radius: 50%; margin-top: 8px;
+    animation: blink 2.2s infinite alternate;
+  }
+  .bulb:nth-child(odd) { background: #38BDF8; box-shadow: 0 0 10px #38BDF8; animation-delay: 0.4s; }
+  .bulb:nth-child(even) { background: #FBBF24; box-shadow: 0 0 10px #FBBF24; animation-delay: 1.1s; }
+  .bulb:nth-child(3n) { background: #F43F5E; box-shadow: 0 0 10px #F43F5E; animation-delay: 0.8s; }
+  @keyframes blink { 0% { opacity: 0.45; transform: scale(0.9); } 100% { opacity: 1; transform: scale(1.1); } }
+  .trees { position: absolute; bottom: 0; left: 0; width: 100%; height: 70px; pointer-events: none; z-index: 0; opacity: 0.45; }
+  .header {
+    position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center;
+    height: 32px; margin-bottom: 10px;
+  }
+  .brand-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; letter-spacing: 0.3px; }
+  .win-btns { display: flex; gap: 6px; }
+  .wbtn {
+    width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.06); color: #CBD5E1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: 0.2s;
+  }
+  .wbtn:hover { background: rgba(255,255,255,0.18); color: #FFF; }
+  .wbtn.close:hover { background: #EF4444; border-color: #EF4444; }
+  .card {
+    position: relative; z-index: 2; margin-top: 14px; padding: 16px 18px 14px;
+    border-radius: 22px;
+    background: linear-gradient(145deg, rgba(30, 48, 80, 0.55), rgba(15, 25, 45, 0.42));
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(186, 230, 253, 0.24);
+    box-shadow: 0 10px 28px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  }
+  .snow-cap { position: absolute; top: -7px; left: 10px; width: calc(100% - 20px); height: 18px; pointer-events: none; }
+  .hero { text-align: center; padding: 14px 16px; margin-top: 8px; }
+  .badge { font-size: 10px; font-weight: 800; letter-spacing: 1.6px; color: #FBBF24; text-transform: uppercase; }
+  .author { font-size: 26px; font-weight: 800; margin-top: 2px; background: linear-gradient(90deg, #FFFFFF, #BAE6FD); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .sec-label { font-size: 11px; font-weight: 600; color: #94A3B8; margin-bottom: 8px; }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pbtn {
+    padding: 8px 6px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06); color: #E2E8F0; font-size: 12px; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; transition: 0.2s;
+  }
+  .pbtn:hover { background: rgba(56, 189, 248, 0.18); }
+  .pbtn.active { background: linear-gradient(135deg, #38BDF8, #0284C7); color: #040D1A; border-color: #7DD3FC; box-shadow: 0 0 14px rgba(56, 189, 248, 0.45); }
+  .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .row-title { font-size: 13px; font-weight: 600; }
+  .row-sub { font-size: 12px; color: #94A3B8; }
+  .switch { position: relative; width: 44px; height: 24px; cursor: pointer; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; border-radius: 24px; background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.3); transition: 0.25s;
+  }
+  .slider:before {
+    content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px;
+    border-radius: 50%; background: #CBD5E1; transition: 0.25s;
+  }
+  input:checked + .slider { background: #38BDF8; border-color: #7DD3FC; box-shadow: 0 0 10px rgba(56,189,248,0.4); }
+  input:checked + .slider:before { transform: translateX(20px); background: #060D1A; }
+  .range-wrap { margin: 6px 0 10px; }
+  input[type=range] {
+    width: 100%; -webkit-appearance: none; height: 6px; border-radius: 6px;
+    background: rgba(15, 23, 42, 0.8); outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: #FFFFFF; border: 3px solid #38BDF8; box-shadow: 0 0 8px #38BDF8;
+  }
+  .color-btn {
+    width: 100%; height: 32px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.22);
+    font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.2s;
+  }
+  .footer { position: relative; z-index: 2; margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+  .fbtn {
+    width: 100%; height: 36px; border-radius: 16px; border: 1px solid rgba(186, 230, 253, 0.22);
+    background: rgba(30, 48, 80, 0.5); backdrop-filter: blur(12px); color: #E0F2FE;
+    font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.2s;
+  }
+  .fbtn:hover { background: rgba(56, 189, 248, 0.22); }
+  .fbtn.on { background: linear-gradient(135deg, #38BDF8, #0284C7); color: #040D1A; border-color: #7DD3FC; }
+</style>
+</head>
+<body>
+<div class="window">
+  <canvas id="snow-bg"></canvas>
+  <div class="garland">
+    <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+    <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+  </div>
+  <svg class="trees" viewBox="0 0 400 70" preserveAspectRatio="none">
+    <path d="M0,70 Q100,45 200,62 T400,55 L400,70 Z" fill="#0B1930"/>
+    <polygon points="34,62 46,28 58,62" fill="#132A4A"/>
+    <polygon points="37,46 46,18 55,46" fill="#1B3B66"/>
+    <polygon points="342,60 356,22 370,60" fill="#132A4A"/>
+    <polygon points="346,42 356,12 366,42" fill="#1B3B66"/>
+  </svg>
 
-def lerp_hex(c1, c2, t):
-    r1, g1, b1 = int(c1[1:3], 16), int(c1[3:5], 16), int(c1[5:7], 16)
-    r2, g2, b2 = int(c2[1:3], 16), int(c2[3:5], 16), int(c2[5:7], 16)
-    return f"#{int(r1+(r2-r1)*t):02x}{int(g1+(g2-g1)*t):02x}{int(b1+(b2-b1)*t):02x}"
+  <div class="header pywebview-drag-region">
+    <div class="brand-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round">
+        <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/>
+      </svg>
+      <span>proIIIkaUtilites</span>
+    </div>
+    <div class="win-btns">
+      <button class="wbtn" onclick="pywebview.api.minimize()">—</button>
+      <button class="wbtn close" onclick="pywebview.api.close_app()">✕</button>
+    </div>
+  </div>
 
-class GlassPill(tk.Canvas):
-    def __init__(self, parent, text, bg_p, fill, fg, cmd, w=110, h=34, r=17, outline=""):
-        super().__init__(parent, width=w, height=h, bg=bg_p, highlightthickness=0, cursor="hand2")
-        self.cmd, self.fill, self.text, self.fg, self.r, self.outline, self.w, self.h = cmd, fill, text, fg, r, outline, w, h
-        self.render()
-        self.bind("<Button-1>", lambda e: self.cmd())
+  <div class="card hero">
+    <svg class="snow-cap" viewBox="0 0 340 18" preserveAspectRatio="none">
+      <path d="M12,7 C40,0 75,14 115,6 C155,-1 195,15 240,6 C275,0 305,11 328,7 C315,15 280,17 240,12 C195,18 155,11 115,14 C75,18 35,15 12,7 Z" fill="#BAE6FD" opacity="0.55"/>
+      <path d="M10,6 C40,-1 75,12 115,4 C155,-2 195,13 240,4 C275,-1 305,9 330,6 C315,12 280,14 240,9 C195,15 155,8 115,11 C75,15 35,12 10,6 Z" fill="#F0F9FF"/>
+    </svg>
+    <div class="badge">New Year Glass Edition</div>
+    <div class="author">proIIIka</div>
+  </div>
 
-    def render(self):
-        self.delete("all")
-        round_poly(self, 1, 1, self.w - 1, self.h - 1, r=self.r, fill=self.fill, outline=self.outline, width=1)
-        self.create_text(self.w // 2, self.h // 2, text=self.text, fill=self.fg, font=("Segoe UI", 9, "bold"))
+  <div class="card">
+    <svg class="snow-cap" viewBox="0 0 340 18" preserveAspectRatio="none">
+      <path d="M10,6 C55,-1 95,13 145,5 C195,-2 245,12 290,5 C310,2 322,6 330,6 C310,13 275,14 235,10 C190,15 140,9 95,12 C55,15 28,12 10,6 Z" fill="#F0F9FF"/>
+    </svg>
+    <div class="sec-label">Пресеты эффектов</div>
+    <div class="presets">
+      <button class="pbtn" id="pr-ice" onclick="setPreset('ice')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 14"/></svg>
+        Ледяной
+      </button>
+      <button class="pbtn" id="pr-festive" onclick="setPreset('festive')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15 9 22 9 16 14 18 21 12 17 6 21 8 14 2 9 9 9"/></svg>
+        Праздник
+      </button>
+      <button class="pbtn" id="pr-aurora" onclick="setPreset('aurora')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+        Сияние
+      </button>
+    </div>
+  </div>
+  <div class="card">
+    <svg class="snow-cap" viewBox="0 0 340 18" preserveAspectRatio="none">
+      <path d="M10,6 C45,0 85,13 130,5 C175,-2 225,13 275,5 C300,1 318,7 330,6 C312,13 278,14 235,10 C185,15 135,9 90,12 C50,15 26,12 10,6 Z" fill="#F0F9FF"/>
+    </svg>
+    <div class="row">
+      <span class="row-title">Снежный шлейф курсора</span>
+      <label class="switch"><input type="checkbox" id="trail_enabled" onchange="sync()"><span class="slider"></span></label>
+    </div>
+    <div class="row">
+      <span class="row-sub">Новогодний RGB-перелив</span>
+      <label class="switch"><input type="checkbox" id="rainbow_mode" onchange="sync()"><span class="slider"></span></label>
+    </div>
+    <div class="sec-label" style="margin-bottom:2px;">Интенсивность и густота</div>
+    <div class="range-wrap"><input type="range" id="trail_power" min="15" max="85" oninput="sync()"></div>
+    <button class="color-btn" id="btn-trail-col" onclick="pickColor('trail_color')">Цвет снежинок курсора</button>
+  </div>
 
-    def set_props(self, text=None, fill=None, fg=None, outline=None):
-        if text is not None: self.text = text
-        if fill is not None: self.fill = fill
-        if fg is not None: self.fg = fg
-        if outline is not None: self.outline = outline
-        self.render()
+  <div class="card">
+    <svg class="snow-cap" viewBox="0 0 340 18" preserveAspectRatio="none">
+      <path d="M10,6 C60,-1 110,12 165,5 C220,-1 275,11 330,6 C310,13 270,14 220,10 C165,15 110,9 60,12 C32,14 20,11 10,6 Z" fill="#F0F9FF"/>
+    </svg>
+    <div class="row">
+      <span class="row-title">Салют снежинок при клике</span>
+      <label class="switch"><input type="checkbox" id="click_enabled" onchange="sync()"><span class="slider"></span></label>
+    </div>
+    <button class="color-btn" id="btn-click-col" onclick="pickColor('click_color')">Цвет салюта при клике</button>
+  </div>
 
-class IceSwitch(tk.Canvas):
-    def __init__(self, parent, bg_p, state, cmd):
-        super().__init__(parent, width=46, height=24, bg=bg_p, highlightthickness=0, cursor="hand2")
-        self.state, self.cmd = state, cmd
-        self.render()
-        self.bind("<Button-1>", self.toggle)
+  <div class="footer">
+    <button class="fbtn" id="btn-auto" onclick="toggleAuto()">+ Добавить в автозапуск Windows</button>
+    <button class="fbtn" onclick="pywebview.api.minimize()">Свернуть окно (снег останется)</button>
+  </div>
+</div>
 
-    def toggle(self, _=None):
-        self.state = not self.state
-        self.render()
-        self.cmd(self.state)
+<script>
+  const PRESETS = {
+    ice: { trail_color: '#38BDF8', click_color: '#E0F2FE', rainbow_mode: false, trail_power: 45 },
+    festive: { trail_color: '#FBBF24', click_color: '#EF4444', rainbow_mode: false, trail_power: 58 },
+    aurora: { trail_color: '#34D399', click_color: '#A78BFA', rainbow_mode: true, trail_power: 52 }
+  };
+  let state = { preset: 'ice', trail_enabled: true, rainbow_mode: false, trail_power: 45, trail_color: '#38BDF8', click_enabled: true, click_color: '#E0F2FE' };
 
-    def set_state(self, val):
-        self.state = val
-        self.render()
+  function fgFor(hex) {
+    const c = hex.replace('#', '');
+    const r = parseInt(c.substr(0,2),16), g = parseInt(c.substr(2,2),16), b = parseInt(c.substr(4,2),16);
+    return (r*0.299 + g*0.587 + b*0.114) > 155 ? '#060D1A' : '#FFFFFF';
+  }
 
-    def render(self):
-        self.delete("all")
-        bg = PAL["accent"] if self.state else PAL["glass_hi"]
-        round_poly(self, 1, 1, 45, 23, r=12, fill=bg, outline=PAL["border"], width=1)
-        cx = 33 if self.state else 13
-        knob = "#060D1A" if self.state else PAL["muted"]
-        self.create_oval(cx - 7, 5, cx + 7, 19, fill=knob, outline="")
-class IceSlider(tk.Canvas):
-    def __init__(self, parent, bg_p, val, vmin, vmax, cmd, w=326):
-        super().__init__(parent, width=w, height=24, bg=bg_p, highlightthickness=0, cursor="hand2")
-        self.val, self.vmin, self.vmax, self.cmd, self.w = val, vmin, vmax, cmd, w
-        self.render()
-        self.bind("<Button-1>", self.drag)
-        self.bind("<B1-Motion>", self.drag)
+  function applyUI() {
+    document.getElementById('trail_enabled').checked = state.trail_enabled;
+    document.getElementById('rainbow_mode').checked = state.rainbow_mode;
+    document.getElementById('trail_power').value = state.trail_power;
+    document.getElementById('click_enabled').checked = state.click_enabled;
+    const bt = document.getElementById('btn-trail-col');
+    bt.style.background = state.trail_color; bt.style.color = fgFor(state.trail_color);
+    const bc = document.getElementById('btn-click-col');
+    bc.style.background = state.click_color; bc.style.color = fgFor(state.click_color);
+    ['ice','festive','aurora'].forEach(k => {
+      document.getElementById('pr-' + k).classList.toggle('active', state.preset === k);
+    });
+  }
 
-    def drag(self, e):
-        ratio = max(0.0, min(1.0, (e.x - 10) / (self.w - 20)))
-        self.val = int(self.vmin + ratio * (self.vmax - self.vmin))
-        self.render()
-        self.cmd(self.val)
+  function sync() {
+    state.trail_enabled = document.getElementById('trail_enabled').checked;
+    state.rainbow_mode = document.getElementById('rainbow_mode').checked;
+    state.trail_power = parseInt(document.getElementById('trail_power').value);
+    state.click_enabled = document.getElementById('click_enabled').checked;
+    pywebview.api.update_config(state);
+  }
 
-    def set_val(self, v):
-        self.val = v
-        self.render()
+  function setPreset(k) {
+    Object.assign(state, PRESETS[k], { preset: k });
+    applyUI();
+    pywebview.api.update_config(state);
+  }
 
-    def render(self):
-        self.delete("all")
-        ratio = (self.val - self.vmin) / max(1, (self.vmax - self.vmin))
-        x_pos = 10 + ratio * (self.w - 20)
-        round_poly(self, 8, 9, self.w - 8, 15, r=3, fill=PAL["glass_hi"], outline="")
-        if x_pos > 11:
-            round_poly(self, 8, 9, x_pos, 15, r=3, fill=PAL["accent"], outline="")
-        self.create_oval(x_pos - 7, 5, x_pos + 7, 19, fill="#FFFFFF", outline=PAL["accent"], width=2)
+  async function pickColor(key) {
+    const col = await pywebview.api.pick_color(state[key]);
+    if (col) { state[key] = col; applyUI(); pywebview.api.update_config(state); }
+  }
 
-class ProIIIkaUtilites:
-    def __init__(self):
-        self.config = self.load_config()
+  async function toggleAuto() {
+    const on = await pywebview.api.toggle_autostart();
+    const b = document.getElementById('btn-auto');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '✓ Автозапуск с Windows включён' : '+ Добавить в автозапуск Windows';
+  }
+
+  window.addEventListener('pywebviewready', async () => {
+    const init = await pywebview.api.get_init();
+    state = Object.assign(state, init.config);
+    applyUI();
+    const b = document.getElementById('btn-auto');
+    b.classList.toggle('on', init.autostart);
+    b.textContent = init.autostart ? '✓ Автозапуск с Windows включён' : '+ Добавить в автозапуск Windows';
+  });
+
+  const cv = document.getElementById('snow-bg'), ctx = cv.getContext('2d');
+  cv.width = 410; cv.height = 690;
+  const flakes = Array.from({length: 55}, () => ({
+    x: Math.random()*410, y: Math.random()*690, r: Math.random()*2.2+0.8, s: Math.random()*1.1+0.4, d: Math.random()*0.6-0.3
+  }));
+  (function drawSnow() {
+    ctx.clearRect(0, 0, 410, 690);
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.75)';
+    for (const f of flakes) {
+      f.y += f.s; f.x += f.d;
+      if (f.y > 690) { f.y = -5; f.x = Math.random()*410; }
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI*2); ctx.fill();
+    }
+    requestAnimationFrame(drawSnow);
+  })();
+</script>
+</body>
+</html>
+"""
+class SnowOverlay:
+    def __init__(self, config):
+        self.config = config
         self.particles = list()
-        self.hue, self.phase = 0.0, 0.0
-        self.lmb_down, self.rmb_down, self.last_pos = False, False, None
-        self.drag_x, self.drag_y = 0, 0
-        self.preset_btns = {}
+        self.hue = 0.0
+        self.lmb_down = False
+        self.rmb_down = False
+        self.last_pos = None
+        self.running = True
 
+    def start(self):
         self.root = tk.Tk()
-        self.root.title(APP_NAME)
         self.root.overrideredirect(True)
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        self.W, self.H = 406, 680
-        self.root.geometry(f"{self.W}x{self.H}+{(sw-self.W)//2}+{(sh-self.H)//2}")
+        self.root.geometry(f"{sw}x{sh}+0+0")
+        self.root.attributes("-topmost", True)
         self.root.attributes("-transparentcolor", WIN_TRANS)
         self.root.configure(bg=WIN_TRANS)
 
-        self.ui = tk.Canvas(self.root, width=self.W, height=self.H, bg=WIN_TRANS, highlightthickness=0)
-        self.ui.pack()
-
-        self.bg_snow = [
-            {"x": random.randint(18, self.W - 18), "y": random.randint(18, self.H - 18), "r": random.uniform(1.2, 3.0), "s": random.uniform(0.6, 1.7), "dx": random.uniform(-0.35, 0.35)}
-            for _ in range(48)
-        ]
-        self.stars = [
-            (random.randint(30, self.W - 30), random.randint(25, 220), random.uniform(0, 6.28))
-            for _ in range(18)
-        ]
-
-        self.overlay = tk.Toplevel(self.root)
-        self.overlay.overrideredirect(True)
-        self.overlay.geometry(f"{sw}x{sh}+0+0")
-        self.overlay.attributes("-topmost", True)
-        self.overlay.attributes("-transparentcolor", WIN_TRANS)
-        self.overlay.configure(bg=WIN_TRANS)
-
-        self.canvas = tk.Canvas(self.overlay, width=sw, height=sh, bg=WIN_TRANS, highlightthickness=0)
+        self.canvas = tk.Canvas(self.root, width=sw, height=sh, bg=WIN_TRANS, highlightthickness=0)
         self.canvas.pack()
-        self.overlay.update_idletasks()
-        self.make_click_through(self.overlay)
+        self.root.update_idletasks()
 
-        self.build_ui()
-        self.animate()
-
-    def make_click_through(self, win):
         try:
-            hwnd = ctypes.windll.user32.GetParent(win.winfo_id()) or win.winfo_id()
+            hwnd = user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
             st = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
             user32.SetWindowLongW(hwnd, GWL_EXSTYLE, st | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW)
         except Exception:
             pass
 
-    def start_drag(self, e):
-        self.drag_x, self.drag_y = e.x, e.y
+        self.animate()
+        self.root.mainloop()
 
-    def do_drag(self, e):
-        self.root.geometry(f"+{self.root.winfo_x() + e.x - self.drag_x}+{self.root.winfo_y() + e.y - self.drag_y}")
+    def hsv_to_hex(self, h):
+        r = int((math.sin(h) * 0.5 + 0.5) * 255)
+        g = int((math.sin(h + 2.094) * 0.5 + 0.5) * 255)
+        b = int((math.sin(h + 4.188) * 0.5 + 0.5) * 255)
+        return f"#{r:02x}{g:02x}{b:02x}"
 
-    def load_config(self):
-        if os.path.exists(CONFIG_FILE):
-            try:
-                with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-                    return {**DEFAULT_CONFIG, **json.load(f)}
-            except Exception:
-                pass
-        return DEFAULT_CONFIG.copy()
+    def spawn_snow(self, x, y, count, smin, smax, col, life_max):
+        for _ in range(count):
+            ang = random.uniform(0, math.pi * 2)
+            spd = random.uniform(smin, smax)
+            self.particles.append({
+                "x": float(x), "y": float(y),
+                "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd,
+                "r": random.uniform(2.2, 4.6), "life": life_max, "max": life_max, "col": col
+            })
 
-    def save_config(self):
+    def draw_flake(self, x, y, r, col):
+        self.canvas.create_oval(x - r * 0.55, y - r * 0.55, x + r * 0.55, y + r * 0.55, fill=col, outline="")
+        if r >= 1.8:
+            d, k = r * 1.45, r * 1.02
+            self.canvas.create_line(x - d, y, x + d, y, fill="#FFFFFF", width=1)
+            self.canvas.create_line(x, y - d, x, y + d, fill="#FFFFFF", width=1)
+            self.canvas.create_line(x - k, y - k, x + k, y + k, fill=col, width=1)
+            self.canvas.create_line(x - k, y + k, x + k, y - k, fill=col, width=1)
+
+    def animate(self):
+        if not self.running:
+            self.root.destroy()
+            return
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        lmb = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000)
+        rmb = bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
+        self.hue += 0.12
+
+        if self.config.get("click_enabled", True) and ((lmb and not self.lmb_down) or (rmb and not self.rmb_down)):
+            col = self.hsv_to_hex(self.hue) if self.config.get("rainbow_mode") else self.config.get("click_color", "#E0F2FE")
+            self.spawn_snow(pt.x, pt.y, 26, 1.8, 6.2, col, random.randint(26, 44))
+        self.lmb_down, self.rmb_down = lmb, rmb
+
+        self.canvas.delete("all")
+        if self.config.get("trail_enabled", True):
+            col = self.hsv_to_hex(self.hue) if self.config.get("rainbow_mode") else self.config.get("trail_color", "#38BDF8")
+            if self.last_pos and math.hypot(pt.x - self.last_pos[0], pt.y - self.last_pos[1]) > 2:
+                cnt = max(1, self.config.get("trail_power", 45) // 22)
+                self.spawn_snow(pt.x, pt.y, cnt, 0.4, 2.2, col, random.randint(22, 38))
+        self.last_pos = (pt.x, pt.y)
+
+        alive = list()
+        for f in self.particles:
+            f["x"] += f["vx"]
+            f["y"] += f["vy"]
+            f["vy"] += 0.065
+            f["vx"] *= 0.965
+            f["life"] -= 1
+            if f["life"] > 0:
+                r = f["r"] * (f["life"] / f["max"])
+                if r >= 0.6:
+                    self.draw_flake(f["x"], f["y"], r, f["col"])
+                alive.append(f)
+        self.particles = alive[-260:]
+        self.root.after(16, self.animate)
+
+class BridgeApi:
+    def __init__(self, config, overlay):
+        self.config = config
+        self.overlay = overlay
+        self.window = None
+
+    def get_init(self):
+        return {"config": self.config, "autostart": self.is_autostart()}
+
+    def update_config(self, new_cfg):
+        self.config.update(new_cfg)
         try:
             with open(CONFIG_FILE, "w", encoding="utf-8") as f:
                 json.dump(self.config, f, indent=4, ensure_ascii=False)
         except Exception:
             pass
 
-    def get_fg(self, hex_col):
-        c = hex_col.lstrip("#")
-        r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
-        return "#060D1A" if (r * 0.299 + g * 0.587 + b * 0.114) > 155 else "#FFFFFF"
+    def pick_color(self, initial):
+        from tkinter import colorchooser
+        tmp = tk.Tk()
+        tmp.withdraw()
+        tmp.attributes("-topmost", True)
+        res = colorchooser.askcolor(color=initial, title="Выбор цвета", parent=tmp)[1]
+        tmp.destroy()
+        return res
+
     def is_autostart(self):
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ) as k:
@@ -230,250 +445,36 @@ class ProIIIkaUtilites:
                     winreg.SetValueEx(k, APP_NAME, 0, winreg.REG_SZ, f'"{path}"')
         except Exception:
             pass
-        self.refresh_autostart()
+        return self.is_autostart()
 
-    def refresh_autostart(self):
-        if self.is_autostart():
-            self.auto_btn.set_props(text="✓ Автозапуск с Windows включён", fill=PAL["accent"], fg="#060D1A", outline=PAL["accent"])
-        else:
-            self.auto_btn.set_props(text="+ Добавить в автозапуск Windows", fill=PAL["glass"], fg=PAL["text"], outline=PAL["border"])
+    def minimize(self):
+        if self.window:
+            self.window.minimize()
 
-    def draw_snow_cap(self, x1, y, x2):
-        pts = (
-            x1 + 24, y,
-            x2 - 24, y,
-            x2 - 14, y + 3,
-            x2 - 28, y + 7,
-            x2 - 65, y + 4,
-            (x1 + x2) // 2 + 12, y + 9,
-            (x1 + x2) // 2 - 28, y + 4,
-            x1 + 68, y + 8,
-            x1 + 26, y + 5,
-            x1 + 14, y + 3
-        )
-        self.ui.create_polygon(pts, smooth=True, fill=PAL["snow_cap"], outline="")
+    def close_app(self):
+        self.overlay.running = False
+        if self.window:
+            self.window.destroy()
 
-    def add_glass_card(self, y, h, snow_cap=True):
-        x1, x2 = 22, self.W - 22
-        round_poly(self.ui, x1, y + 2, x2, y + h + 2, r=26, fill="#040914", outline="")
-        round_poly(self.ui, x1, y, x2, y + h, r=26, fill=PAL["glass"], outline=PAL["border"], width=1)
-        if snow_cap:
-            self.draw_snow_cap(x1, y, x2)
-        frm = tk.Frame(self.ui, bg=PAL["glass"])
-        self.ui.create_window(self.W // 2, y + h // 2 + 2, window=frm, width=self.W - 68, height=h - 18)
-        return frm
-
-    def build_ui(self):
-        for w in self.ui.winfo_children():
-            w.destroy()
-        self.ui.delete("all")
-
-        round_poly(self.ui, 2, 2, self.W - 2, self.H - 2, r=34, fill=PAL["bg_bot"], outline=PAL["border"], width=2)
-        round_poly(self.ui, 4, 4, self.W - 4, 340, r=32, fill=PAL["bg_top"], outline="")
-        round_poly(self.ui, 28, 36, self.W - 28, 210, r=60, fill=PAL["aurora"], outline="")
-
-        top = tk.Frame(self.ui, bg=PAL["bg_top"])
-        self.ui.create_window(self.W // 2, 32, window=top, width=self.W - 48, height=34)
-        top.bind("<Button-1>", self.start_drag)
-        top.bind("<B1-Motion>", self.do_drag)
-
-        lbl_app = tk.Label(top, text="❄️ proIIIkaUtilites", font=("Segoe UI", 12, "bold"), fg=PAL["text"], bg=PAL["bg_top"])
-        lbl_app.pack(side="left")
-        lbl_app.bind("<Button-1>", self.start_drag)
-        lbl_app.bind("<B1-Motion>", self.do_drag)
-
-        close_b = tk.Label(top, text="✕", font=("Segoe UI", 11, "bold"), fg=PAL["muted"], bg=PAL["bg_top"], cursor="hand2", padx=8)
-        close_b.pack(side="right")
-        close_b.bind("<Button-1>", lambda e: self.on_close())
-
-        min_b = tk.Label(top, text="—", font=("Segoe UI", 11, "bold"), fg=PAL["muted"], bg=PAL["bg_top"], cursor="hand2", padx=8)
-        min_b.pack(side="right")
-        min_b.bind("<Button-1>", lambda e: self.minimize_win())
-
-        hero = self.add_glass_card(66, 94, snow_cap=True)
-        tk.Label(hero, text="NEW YEAR GLASS EDITION", font=("Segoe UI", 8, "bold"), fg=PAL["gold"], bg=PAL["glass"]).pack(pady=(4, 0))
-        tk.Label(hero, text="proIIIka", font=("Segoe UI", 22, "bold"), fg=PAL["text"], bg=PAL["glass"]).pack(pady=(0, 2))
-
-        p_card = self.add_glass_card(174, 86, snow_cap=True)
-        tk.Label(p_card, text="Быстрые пресеты эффектов", font=("Segoe UI", 9, "bold"), fg=PAL["muted"], bg=PAL["glass"]).pack(anchor="w", pady=(2, 6))
-        p_row = tk.Frame(p_card, bg=PAL["glass"])
-        p_row.pack(fill="x")
-        self.preset_btns = {}
-        for idx, (pkey, pinfo) in enumerate(PRESETS.items()):
-            active = (self.config.get("preset") == pkey)
-            btn = GlassPill(
-                p_row, pinfo["label"], PAL["glass"],
-                PAL["accent"] if active else PAL["glass_hi"],
-                "#060D1A" if active else PAL["text"],
-                lambda k=pkey: self.apply_preset(k), w=104, h=32, r=16,
-                outline=PAL["accent"] if active else PAL["border"]
-            )
-            btn.pack(side="left", padx=(0 if idx == 0 else 6, 0))
-            self.preset_btns[pkey] = btn
-
-        c1 = self.add_glass_card(274, 186, snow_cap=True)
-        r1 = tk.Frame(c1, bg=PAL["glass"])
-        r1.pack(fill="x", pady=(4, 6))
-        tk.Label(r1, text="Снежный шлейф курсора", font=("Segoe UI", 10, "bold"), fg=PAL["text"], bg=PAL["glass"]).pack(side="left")
-        self.sw_trail = IceSwitch(r1, PAL["glass"], self.config["trail_enabled"], lambda v: self.set_cfg("trail_enabled", v))
-        self.sw_trail.pack(side="right")
-
-        r2 = tk.Frame(c1, bg=PAL["glass"])
-        r2.pack(fill="x", pady=4)
-        tk.Label(r2, text="Новогодний RGB-перелив", font=("Segoe UI", 9), fg=PAL["muted"], bg=PAL["glass"]).pack(side="left")
-        self.sw_rgb = IceSwitch(r2, PAL["glass"], self.config["rainbow_mode"], lambda v: self.set_cfg("rainbow_mode", v))
-        self.sw_rgb.pack(side="right")
-
-        tk.Label(c1, text="Интенсивность и густота снежинок", font=("Segoe UI", 8), fg=PAL["muted"], bg=PAL["glass"]).pack(anchor="w", pady=(4, 0))
-        self.sl_power = IceSlider(c1, PAL["glass"], self.config["trail_power"], 15, 85, lambda v: self.set_cfg("trail_power", v), w=332)
-        self.sl_power.pack()
-
-        self.t_col_btn = GlassPill(c1, "Цвет снежинок курсора", PAL["glass"], self.config["trail_color"], self.get_fg(self.config["trail_color"]), self.pick_trail_col, w=332, h=30, r=15)
-        self.t_col_btn.pack(pady=(6, 0))
-
-        c2 = self.add_glass_card(474, 96, snow_cap=True)
-        r3 = tk.Frame(c2, bg=PAL["glass"])
-        r3.pack(fill="x", pady=(4, 8))
-        tk.Label(r3, text="Салют из снежинок при клике", font=("Segoe UI", 10, "bold"), fg=PAL["text"], bg=PAL["glass"]).pack(side="left")
-        self.sw_click = IceSwitch(r3, PAL["glass"], self.config["click_enabled"], lambda v: self.set_cfg("click_enabled", v))
-        self.sw_click.pack(side="right")
-
-        self.c_col_btn = GlassPill(c2, "Цвет салюта при клике", PAL["glass"], self.config["click_color"], self.get_fg(self.config["click_color"]), self.pick_click_col, w=332, h=30, r=15)
-        self.c_col_btn.pack()
-
-        bot = tk.Frame(self.ui, bg=PAL["bg_bot"])
-        self.ui.create_window(self.W // 2, 622, window=bot, width=self.W - 44, height=78)
-        self.auto_btn = GlassPill(bot, "", PAL["bg_bot"], PAL["glass"], PAL["text"], self.toggle_autostart, w=self.W - 44, h=34, r=17, outline=PAL["border"])
-        self.auto_btn.pack(pady=(0, 6))
-        self.refresh_autostart()
-
-        GlassPill(bot, "Свернуть в трей (снег останется)", PAL["bg_bot"], PAL["glass"], PAL["muted"], self.minimize_win, w=self.W - 44, h=34, r=17, outline=PAL["border"]).pack()
-    def apply_preset(self, key):
-        pr = PRESETS[key]
-        self.config["preset"] = key
-        self.config["trail_color"] = pr["trail"]
-        self.config["click_color"] = pr["click"]
-        self.config["rainbow_mode"] = pr["rainbow"]
-        self.config["trail_power"] = pr["power"]
-        self.save_config()
-
-        self.sw_rgb.set_state(pr["rainbow"])
-        self.sl_power.set_val(pr["power"])
-        self.t_col_btn.set_props(fill=pr["trail"], fg=self.get_fg(pr["trail"]))
-        self.c_col_btn.set_props(fill=pr["click"], fg=self.get_fg(pr["click"]))
-        for k, b in self.preset_btns.items():
-            act = (k == key)
-            b.set_props(fill=PAL["accent"] if act else PAL["glass_hi"], fg="#060D1A" if act else PAL["text"], outline=PAL["accent"] if act else PAL["border"])
-
-    def minimize_win(self):
-        self.root.overrideredirect(False)
-        self.root.iconify()
-        self.root.bind("<Map>", self.restore_win)
-
-    def restore_win(self, _=None):
-        if self.root.state() == "normal":
-            self.root.overrideredirect(True)
-            self.root.unbind("<Map>")
-
-    def set_cfg(self, k, v):
-        self.config[k] = v
-        self.save_config()
-
-    def pick_trail_col(self):
-        c = colorchooser.askcolor(title="Цвет снежинок курсора")[1]
-        if c:
-            self.set_cfg("trail_color", c)
-            self.t_col_btn.set_props(fill=c, fg=self.get_fg(c))
-
-    def pick_click_col(self):
-        c = colorchooser.askcolor(title="Цвет салюта при клике")[1]
-        if c:
-            self.set_cfg("click_color", c)
-            self.c_col_btn.set_props(fill=c, fg=self.get_fg(c))
-
-    def hsv_to_hex(self, h):
-        r = int((math.sin(h) * 0.5 + 0.5) * 255)
-        g = int((math.sin(h + 2.094) * 0.5 + 0.5) * 255)
-        b = int((math.sin(h + 4.188) * 0.5 + 0.5) * 255)
-        return f"#{r:02x}{g:02x}{b:02x}"
-
-    def spawn_snow(self, x, y, count, smin, smax, col, life_max):
-        for _ in range(count):
-            ang = random.uniform(0, math.pi * 2)
-            spd = random.uniform(smin, smax)
-            self.particles.append({
-                "x": float(x), "y": float(y),
-                "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd,
-                "r": random.uniform(2.2, 4.6), "life": life_max, "max": life_max, "col": col
-            })
-
-    def draw_snowflake_shape(self, cv, x, y, r, col):
-        cv.create_oval(x - r * 0.55, y - r * 0.55, x + r * 0.55, y + r * 0.55, fill=col, outline="")
-        if r >= 1.8:
-            d = r * 1.45
-            k = r * 1.02
-            cv.create_line(x - d, y, x + d, y, fill="#FFFFFF", width=1)
-            cv.create_line(x, y - d, x, y + d, fill="#FFFFFF", width=1)
-            cv.create_line(x - k, y - k, x + k, y + k, fill=col, width=1)
-            cv.create_line(x - k, y + k, x + k, y - k, fill=col, width=1)
-
-    def update_winter_bg(self):
-        self.ui.delete("winter_fx")
-        self.phase += 0.04
-        for sx, sy, sp in self.stars:
-            tw = int(120 + (math.sin(self.phase * 1.5 + sp) * 0.5 + 0.5) * 135)
-            scol = f"#{tw:02x}{tw:02x}{min(255, tw + 20):02x}"
-            self.ui.create_oval(sx - 1, sy - 1, sx + 1, sy + 1, fill=scol, outline="", tags="winter_fx")
-        for s in self.bg_snow:
-            s["y"] += s["s"]
-            s["x"] += s["dx"] + math.sin(self.phase + s["y"] * 0.02) * 0.2
-            if s["y"] > self.H - 12:
-                s["y"], s["x"] = 14, random.randint(20, self.W - 20)
-            self.ui.create_oval(s["x"] - s["r"], s["y"] - s["r"], s["x"] + s["r"], s["y"] + s["r"], fill="#E0F2FE", outline="", tags="winter_fx")
-        self.ui.tag_raise("winter_fx")
-
-    def animate(self):
-        pt = wintypes.POINT()
-        user32.GetCursorPos(ctypes.byref(pt))
-        lmb = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000)
-        rmb = bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
-        self.hue += 0.12
-
-        if self.config["click_enabled"] and ((lmb and not self.lmb_down) or (rmb and not self.rmb_down)):
-            col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["click_color"]
-            self.spawn_snow(pt.x, pt.y, 26, 1.8, 6.2, col, random.randint(26, 44))
-        self.lmb_down, self.rmb_down = lmb, rmb
-
-        self.canvas.delete("all")
-        if self.config["trail_enabled"]:
-            col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["trail_color"]
-            if self.last_pos and math.hypot(pt.x - self.last_pos[0], pt.y - self.last_pos[1]) > 2:
-                cnt = max(1, self.config["trail_power"] // 22)
-                self.spawn_snow(pt.x, pt.y, cnt, 0.4, 2.2, col, random.randint(22, 38))
-        self.last_pos = (pt.x, pt.y)
-
-        alive = list()
-        for f in self.particles:
-            f["x"] += f["vx"]
-            f["y"] += f["vy"]
-            f["vy"] += 0.065
-            f["vx"] *= 0.965
-            f["life"] -= 1
-            if f["life"] > 0:
-                r = f["r"] * (f["life"] / f["max"])
-                if r >= 0.6:
-                    self.draw_snowflake_shape(self.canvas, f["x"], f["y"], r, f["col"])
-                alive.append(f)
-        self.particles = alive[-260:]
-
-        self.update_winter_bg()
-        self.root.after(16, self.animate)
-
-    def on_close(self):
-        self.save_config()
-        self.overlay.destroy()
-        self.root.destroy()
+def load_cfg():
+    if os.path.exists(CONFIG_FILE):
+        try:
+            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                return {**DEFAULT_CONFIG, **json.load(f)}
+        except Exception:
+            pass
+    return DEFAULT_CONFIG.copy()
 
 if __name__ == "__main__":
-    app = ProIIIkaUtilites()
-    app.root.mainloop()
+    cfg = load_cfg()
+    overlay = SnowOverlay(cfg)
+    t = threading.Thread(target=overlay.start, daemon=True)
+    t.start()
+
+    api = BridgeApi(cfg, overlay)
+    win = webview.create_window(
+        APP_NAME, html=HTML_UI, js_api=api,
+        width=410, height=690, resizable=False, frameless=True, transparent=True
+    )
+    api.window = win
+    webview.start()
