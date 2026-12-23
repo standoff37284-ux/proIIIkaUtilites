@@ -23,77 +23,50 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 THEMES = {
     "NewYear": {
-        "title": "❄️ Новогодняя (живая)",
-        "desc": "Зимняя ночь с падающим снегом внутри окна",
+        "title": "❄️ Новогодняя (живая)", "desc": "Зимняя ночь с падающим снегом",
         "bg": "#0B1628", "card": "#13233C", "input": "#08101E",
-        "border": "#38BDF8", "accent": "#EF4444", "text": "#F0F9FF", "muted": "#93C5FD",
-        "live": "snow"
+        "border": "#38BDF8", "accent": "#EF4444", "text": "#F0F9FF", "muted": "#93C5FD", "live": "snow"
     },
     "Mono": {
-        "title": "⚪ Чёрно-белая (живая)",
-        "desc": "Строгий монохром с живой пульсацией контура",
+        "title": "⚪ Чёрно-белая (живая)", "desc": "Монохром с пульсацией контура",
         "bg": "#09090B", "card": "#141417", "input": "#050507",
-        "border": "#52525B", "accent": "#FFFFFF", "text": "#FAFAFA", "muted": "#A1A1AA",
-        "live": "pulse"
+        "border": "#52525B", "accent": "#FFFFFF", "text": "#FAFAFA", "muted": "#A1A1AA", "live": "pulse"
     },
     "Sakura": {
-        "title": "🌸 Сакура",
-        "desc": "Тёмно-сливовый стиль с мягким розовым акцентом",
+        "title": "🌸 Сакура", "desc": "Тёмно-сливовый с розовым акцентом",
         "bg": "#161018", "card": "#231926", "input": "#120D14",
-        "border": "#3B2840", "accent": "#E87A90", "text": "#F7EDF0", "muted": "#A8929B",
-        "live": None
+        "border": "#3B2840", "accent": "#E87A90", "text": "#F7EDF0", "muted": "#A8929B", "live": None
     },
     "Claude": {
-        "title": "✳ Claude",
-        "desc": "Тёплый графит и терракотовый минимализм",
+        "title": "✳ Claude", "desc": "Тёплый графит и терракота",
         "bg": "#21201C", "card": "#2B2A26", "input": "#191815",
-        "border": "#3D3B35", "accent": "#D97757", "text": "#ECEBE4", "muted": "#9C9A92",
-        "live": None
+        "border": "#3D3B35", "accent": "#D97757", "text": "#ECEBE4", "muted": "#9C9A92", "live": None
     },
     "Cyberpunk": {
-        "title": "⚡ Cyberpunk",
-        "desc": "Глубокий тёмный фон с неоновым фиолетовым",
+        "title": "⚡ Cyberpunk", "desc": "Тёмный фон с неоновым фиолетовым",
         "bg": "#121218", "card": "#1A1A24", "input": "#0E0E14",
-        "border": "#00F3FF", "accent": "#BD00FF", "text": "#FFFFFF", "muted": "#8A8A9E",
-        "live": None
+        "border": "#00F3FF", "accent": "#BD00FF", "text": "#FFFFFF", "muted": "#8A8A9E", "live": None
     }
 }
 
 DEFAULT_CONFIG = {
-    "user_name": "proIIIka",
-    "theme": "NewYear",
-    "custom_accent": "",
-    "trail_enabled": True,
-    "trail_length": 25,
-    "trail_width": 6,
-    "trail_color": "#38BDF8",
-    "rainbow_mode": False,
-    "click_enabled": True,
-    "click_radius": 45,
-    "click_color": "#EF4444"
+    "user_name": "proIIIka", "theme": "NewYear", "custom_accent": "",
+    "trail_enabled": True, "trail_length": 25, "trail_width": 6, "trail_color": "#38BDF8",
+    "rainbow_mode": False, "click_enabled": True, "click_radius": 45, "click_color": "#EF4444"
 }
 
 def draw_round_rect(canvas, x1, y1, x2, y2, r=20, **kwargs):
-    points = [
-        x1 + r, y1, x1 + r, y1, x2 - r, y1, x2 - r, y1, x2, y1,
-        x2, y1 + r, x2, y1 + r, x2, y2 - r, x2, y2 - r, x2, y2,
-        x2 - r, y2, x2 - r, y2, x1 + r, y2, x1 + r, y2, x1, y2,
-        x1, y2 - r, x1, y2 - r, x1, y1 + r, x1, y1 + r, x1, y1
+    pts = [
+        x1+r, y1, x1+r, y1, x2-r, y1, x2-r, y1, x2, y1, x2, y1+r, x2, y1+r, x2, y2-r, x2, y2-r, x2, y2,
+        x2-r, y2, x2-r, y2, x1+r, y2, x1+r, y2, x1, y2, x1, y2-r, x1, y2-r, x1, y1+r, x1, y1+r, x1, y1
     ]
-    return canvas.create_polygon(points, smooth=True, **kwargs)
+    return canvas.create_polygon(pts, smooth=True, **kwargs)
 
 class RoundButton(tk.Canvas):
     def __init__(self, parent, text, bg_parent, fill, text_color, command, width=160, height=34, radius=16, font=("Segoe UI", 9, "bold"), outline=""):
         super().__init__(parent, width=width, height=height, bg=bg_parent, highlightthickness=0, cursor="hand2")
-        self.command = command
-        self.fill = fill
-        self.text = text
-        self.text_color = text_color
-        self.radius = radius
-        self.font = font
-        self.outline = outline
-        self.w = width
-        self.h = height
+        self.command, self.fill, self.text, self.text_color = command, fill, text, text_color
+        self.radius, self.font, self.outline, self.w, self.h = radius, font, outline, width, height
         self.draw()
         self.bind("<Button-1>", lambda e: self.command())
 
@@ -103,26 +76,16 @@ class RoundButton(tk.Canvas):
         self.create_text(self.w // 2, self.h // 2, text=self.text, fill=self.text_color, font=self.font)
 
     def update_style(self, text=None, fill=None, text_color=None):
-        if text is not None:
-            self.text = text
-        if fill is not None:
-            self.fill = fill
-        if text_color is not None:
-            self.text_color = text_color
+        if text is not None: self.text = text
+        if fill is not None: self.fill = fill
+        if text_color is not None: self.text_color = text_color
         self.draw()
-
 class ProIIIkaUtilites:
     def __init__(self):
         self.config = self.load_config()
-        self.points = []
-        self.ripples = []
-        self.hue = 0.0
-        self.pulse_phase = 0.0
-        self.lmb_down = False
-        self.rmb_down = False
-        self.active_tab = "main"
-        self.banner_canvas = None
-        self.banner_poly = None
+        self.points, self.ripples, self.hue, self.pulse_phase = [], [], 0.0, 0.0
+        self.lmb_down, self.rmb_down, self.active_tab = False, False, "main"
+        self.banner_canvas, self.banner_poly = None, None
 
         self.root = tk.Tk()
         self.root.title(APP_NAME)
@@ -132,7 +95,6 @@ class ProIIIkaUtilites:
 
         self.bg_canvas = tk.Canvas(self.root, width=420, height=695, highlightthickness=0)
         self.bg_canvas.place(x=0, y=0)
-
         self.snowflakes = [
             {"x": random.randint(0, 420), "y": random.randint(0, 695), "r": random.randint(1, 3), "s": random.uniform(0.8, 2.2), "dx": random.uniform(-0.4, 0.4)}
             for _ in range(42)
@@ -140,20 +102,15 @@ class ProIIIkaUtilites:
 
         self.overlay = tk.Toplevel(self.root)
         self.overlay.overrideredirect(True)
-        screen_w = self.root.winfo_screenwidth()
-        screen_h = self.root.winfo_screenheight()
-        self.overlay.geometry(f"{screen_w}x{screen_h}+0+0")
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        self.overlay.geometry(f"{sw}x{sh}+0+0")
         self.overlay.attributes("-topmost", True)
         self.transparent_bg = "#010101"
         self.overlay.attributes("-transparentcolor", self.transparent_bg)
         self.overlay.configure(bg=self.transparent_bg)
 
-        self.canvas = tk.Canvas(
-            self.overlay, width=screen_w, height=screen_h,
-            bg=self.transparent_bg, highlightthickness=0
-        )
+        self.canvas = tk.Canvas(self.overlay, width=sw, height=sh, bg=self.transparent_bg, highlightthickness=0)
         self.canvas.pack()
-
         self.overlay.update_idletasks()
         self.make_click_through(self.overlay)
 
@@ -162,14 +119,9 @@ class ProIIIkaUtilites:
 
     def make_click_through(self, window):
         try:
-            hwnd = ctypes.windll.user32.GetParent(window.winfo_id())
-            if hwnd == 0:
-                hwnd = window.winfo_id()
+            hwnd = ctypes.windll.user32.GetParent(window.winfo_id()) or window.winfo_id()
             style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
-            user32.SetWindowLongW(
-                hwnd, GWL_EXSTYLE,
-                style | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW
-            )
+            user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW)
         except Exception:
             pass
 
@@ -232,8 +184,7 @@ class ProIIIkaUtilites:
         holder.pack(pady=6)
         poly = draw_round_rect(holder, 2, 2, width - 2, height - 2, r=22, fill=p["card"], outline=p["border"], width=1)
         if is_banner:
-            self.banner_canvas = holder
-            self.banner_poly = poly
+            self.banner_canvas, self.banner_poly = holder, poly
         inner = tk.Frame(holder, bg=p["card"])
         holder.create_window(width // 2, height // 2, window=inner, width=width - 28, height=height - 18)
         return inner
@@ -241,38 +192,21 @@ class ProIIIkaUtilites:
         for w in self.root.winfo_children():
             if w not in (self.overlay, self.bg_canvas):
                 w.destroy()
-
-        self.banner_canvas = None
-        self.banner_poly = None
+        self.banner_canvas, self.banner_poly = None, None
         p = self.get_palette()
         self.root.configure(bg=p["bg"])
         self.bg_canvas.configure(bg=p["bg"])
         self.bg_canvas.delete("all")
-
         btn_fg = "#09090B" if p["accent"].upper() == "#FFFFFF" else "#FFFFFF"
 
         header = tk.Frame(self.root, bg=p["bg"])
         header.pack(fill="x", padx=24, pady=(16, 8))
-        tk.Label(
-            header, text="proIIIkaUtilites", font=("Segoe UI", 16, "bold"),
-            fg=p["text"], bg=p["bg"]
-        ).pack(side="left")
+        tk.Label(header, text="proIIIkaUtilites", font=("Segoe UI", 16, "bold"), fg=p["text"], bg=p["bg"]).pack(side="left")
 
         tabs = tk.Frame(self.root, bg=p["bg"])
         tabs.pack(fill="x", padx=24, pady=(0, 6))
-        RoundButton(
-            tabs, text="⚙ Настройки", bg_parent=p["bg"],
-            fill=p["accent"] if self.active_tab == "main" else p["card"],
-            text_color=btn_fg if self.active_tab == "main" else p["muted"],
-            command=lambda: self.switch_tab("main"), width=180, height=34, radius=17
-        ).pack(side="left")
-
-        RoundButton(
-            tabs, text="🎨 Темы", bg_parent=p["bg"],
-            fill=p["accent"] if self.active_tab == "themes" else p["card"],
-            text_color=btn_fg if self.active_tab == "themes" else p["muted"],
-            command=lambda: self.switch_tab("themes"), width=180, height=34, radius=17
-        ).pack(side="right")
+        RoundButton(tabs, text="⚙ Настройки", bg_parent=p["bg"], fill=p["accent"] if self.active_tab == "main" else p["card"], text_color=btn_fg if self.active_tab == "main" else p["muted"], command=lambda: self.switch_tab("main"), width=180, height=34, radius=17).pack(side="left")
+        RoundButton(tabs, text="🎨 Темы", bg_parent=p["bg"], fill=p["accent"] if self.active_tab == "themes" else p["card"], text_color=btn_fg if self.active_tab == "themes" else p["muted"], command=lambda: self.switch_tab("themes"), width=180, height=34, radius=17).pack(side="right")
 
         if self.active_tab == "themes":
             for key, info in THEMES.items():
@@ -281,135 +215,64 @@ class ProIIIkaUtilites:
                 left.pack(side="left", fill="both", expand=True, padx=(4, 0), pady=4)
                 tk.Label(left, text=info["title"], font=("Segoe UI", 10, "bold"), fg=p["text"], bg=p["card"]).pack(anchor="w")
                 tk.Label(left, text=info["desc"], font=("Segoe UI", 8), fg=p["muted"], bg=p["card"]).pack(anchor="w", pady=(2, 0))
-
                 is_cur = (self.config.get("theme") == key and not self.config.get("custom_accent"))
-                RoundButton(
-                    card, text="Выбрана" if is_cur else "Выбрать", bg_parent=p["card"],
-                    fill=p["accent"] if is_cur else p["input"],
-                    text_color=btn_fg if is_cur else p["text"],
-                    command=lambda k=key: self.set_theme(k), width=86, height=30, radius=15
-                ).pack(side="right", padx=(6, 2))
-
-            RoundButton(
-                self.root, text="🎨 Свой акцентный цвет", bg_parent=p["bg"],
-                fill=p["card"], text_color=p["text"],
-                command=self.pick_custom_accent, width=372, height=36, radius=18, outline=p["border"]
-            ).pack(pady=(10, 0))
+                RoundButton(card, text="Выбрана" if is_cur else "Выбрать", bg_parent=p["card"], fill=p["accent"] if is_cur else p["input"], text_color=btn_fg if is_cur else p["text"], command=lambda k=key: self.set_theme(k), width=86, height=30, radius=15).pack(side="right", padx=(6, 2))
+            RoundButton(self.root, text="🎨 Свой акцентный цвет", bg_parent=p["bg"], fill=p["card"], text_color=p["text"], command=self.pick_custom_accent, width=372, height=36, radius=18, outline=p["border"]).pack(pady=(10, 0))
             return
 
         banner_inner = self.create_rounded_card(self.root, 372, 132, p, is_banner=True)
-        tk.Label(
-            banner_inner, text="PERSONAL EDITION", font=("Segoe UI", 8, "bold"),
-            fg=p["accent"], bg=p["card"]
-        ).pack(pady=(2, 0))
-
-        self.name_label = tk.Label(
-            banner_inner, text=self.config["user_name"], font=("Segoe UI", 21, "bold"),
-            fg=p["text"], bg=p["card"]
-        )
+        tk.Label(banner_inner, text="PERSONAL EDITION", font=("Segoe UI", 8, "bold"), fg=p["accent"], bg=p["card"]).pack(pady=(2, 0))
+        self.name_label = tk.Label(banner_inner, text=self.config["user_name"], font=("Segoe UI", 21, "bold"), fg=p["text"], bg=p["card"])
         self.name_label.pack(pady=(2, 8))
 
-        name_edit_frame = tk.Frame(banner_inner, bg=p["card"])
-        name_edit_frame.pack()
-        self.name_entry = tk.Entry(
-            name_edit_frame, font=("Segoe UI", 9), bg=p["input"], fg=p["text"],
-            insertbackground=p["accent"], relief="flat", width=18, justify="center",
-            highlightthickness=1, highlightbackground=p["border"], highlightcolor=p["accent"]
-        )
+        nef = tk.Frame(banner_inner, bg=p["card"])
+        nef.pack()
+        self.name_entry = tk.Entry(nef, font=("Segoe UI", 9), bg=p["input"], fg=p["text"], insertbackground=p["accent"], relief="flat", width=18, justify="center", highlightthickness=1, highlightbackground=p["border"], highlightcolor=p["accent"])
         self.name_entry.insert(0, self.config["user_name"])
         self.name_entry.pack(side="left", padx=6, ipady=4)
-
-        RoundButton(
-            name_edit_frame, text="Обновить", bg_parent=p["card"],
-            fill=p["accent"], text_color=btn_fg,
-            command=self.update_name, width=88, height=28, radius=14
-        ).pack(side="left")
+        RoundButton(nef, text="Обновить", bg_parent=p["card"], fill=p["accent"], text_color=btn_fg, command=self.update_name, width=88, height=28, radius=14).pack(side="left")
 
         card1 = self.create_rounded_card(self.root, 372, 232, p)
         self.trail_var = tk.BooleanVar(value=self.config["trail_enabled"])
-        tk.Checkbutton(
-            card1, text="Включить шлейф курсора", variable=self.trail_var,
-            font=("Segoe UI", 10, "bold"), fg=p["text"], bg=p["card"],
-            selectcolor=p["input"], activebackground=p["card"], activeforeground=p["accent"],
-            command=self.sync_settings
-        ).pack(anchor="w")
-
+        tk.Checkbutton(card1, text="Включить шлейф курсора", variable=self.trail_var, font=("Segoe UI", 10, "bold"), fg=p["text"], bg=p["card"], selectcolor=p["input"], activebackground=p["card"], activeforeground=p["accent"], command=self.sync_settings).pack(anchor="w")
         self.rainbow_var = tk.BooleanVar(value=self.config["rainbow_mode"])
-        tk.Checkbutton(
-            card1, text="RGB Радужный перелив", variable=self.rainbow_var,
-            font=("Segoe UI", 9), fg=p["muted"], bg=p["card"],
-            selectcolor=p["input"], activebackground=p["card"], activeforeground=p["accent"],
-            command=self.sync_settings
-        ).pack(anchor="w", pady=(0, 4))
+        tk.Checkbutton(card1, text="RGB Радужный перелив", variable=self.rainbow_var, font=("Segoe UI", 9), fg=p["muted"], bg=p["card"], selectcolor=p["input"], activebackground=p["card"], activeforeground=p["accent"], command=self.sync_settings).pack(anchor="w", pady=(0, 4))
 
         tk.Label(card1, text="Длина шлейфа:", font=("Segoe UI", 9), fg=p["muted"], bg=p["card"]).pack(anchor="w")
-        self.len_scale = tk.Scale(
-            card1, from_=5, to=60, orient="horizontal", bg=p["card"], fg=p["text"],
-            troughcolor=p["input"], highlightthickness=0, activebackground=p["accent"],
-            command=lambda _: self.sync_settings()
-        )
+        self.len_scale = tk.Scale(card1, from_=5, to=60, orient="horizontal", bg=p["card"], fg=p["text"], troughcolor=p["input"], highlightthickness=0, activebackground=p["accent"], command=lambda _: self.sync_settings())
         self.len_scale.set(self.config["trail_length"])
         self.len_scale.pack(fill="x")
 
         tk.Label(card1, text="Толщина линии:", font=("Segoe UI", 9), fg=p["muted"], bg=p["card"]).pack(anchor="w")
-        self.width_scale = tk.Scale(
-            card1, from_=2, to=16, orient="horizontal", bg=p["card"], fg=p["text"],
-            troughcolor=p["input"], highlightthickness=0, activebackground=p["accent"],
-            command=lambda _: self.sync_settings()
-        )
+        self.width_scale = tk.Scale(card1, from_=2, to=16, orient="horizontal", bg=p["card"], fg=p["text"], troughcolor=p["input"], highlightthickness=0, activebackground=p["accent"], command=lambda _: self.sync_settings())
         self.width_scale.set(self.config["trail_width"])
         self.width_scale.pack(fill="x")
 
-        t_btn_fg = "#09090B" if self.config["trail_color"].upper() == "#FFFFFF" else "#FFFFFF"
-        self.trail_color_btn = RoundButton(
-            card1, text="Цвет шлейфа", bg_parent=p["card"],
-            fill=self.config["trail_color"], text_color=t_btn_fg,
-            command=self.pick_trail_color, width=336, height=30, radius=15
-        )
+        t_fg = "#09090B" if self.config["trail_color"].upper() == "#FFFFFF" else "#FFFFFF"
+        self.trail_color_btn = RoundButton(card1, text="Цвет шлейфа", bg_parent=p["card"], fill=self.config["trail_color"], text_color=t_fg, command=self.pick_trail_color, width=336, height=30, radius=15)
         self.trail_color_btn.pack(pady=(6, 0))
 
         card2 = self.create_rounded_card(self.root, 372, 92, p)
         self.click_var = tk.BooleanVar(value=self.config["click_enabled"])
-        tk.Checkbutton(
-            card2, text="Эффект кругов при клике", variable=self.click_var,
-            font=("Segoe UI", 10, "bold"), fg=p["text"], bg=p["card"],
-            selectcolor=p["input"], activebackground=p["card"], activeforeground=p["accent"],
-            command=self.sync_settings
-        ).pack(anchor="w")
-
-        c_btn_fg = "#09090B" if self.config["click_color"].upper() == "#FFFFFF" else "#FFFFFF"
-        self.click_color_btn = RoundButton(
-            card2, text="Цвет кругов при клике", bg_parent=p["card"],
-            fill=self.config["click_color"], text_color=c_btn_fg,
-            command=self.pick_click_color, width=336, height=30, radius=15
-        )
+        tk.Checkbutton(card2, text="Эффект кругов при клике", variable=self.click_var, font=("Segoe UI", 10, "bold"), fg=p["text"], bg=p["card"], selectcolor=p["input"], activebackground=p["card"], activeforeground=p["accent"], command=self.sync_settings).pack(anchor="w")
+        c_fg = "#09090B" if self.config["click_color"].upper() == "#FFFFFF" else "#FFFFFF"
+        self.click_color_btn = RoundButton(card2, text="Цвет кругов при клике", bg_parent=p["card"], fill=self.config["click_color"], text_color=c_fg, command=self.pick_click_color, width=336, height=30, radius=15)
         self.click_color_btn.pack(pady=(6, 0))
 
-        btn_frame = tk.Frame(self.root, bg=p["bg"])
-        btn_frame.pack(fill="x", padx=24, pady=6)
-
-        self.autostart_btn = RoundButton(
-            btn_frame, text="", bg_parent=p["bg"],
-            fill=p["card"], text_color=p["text"],
-            command=self.toggle_autostart, width=372, height=34, radius=17
-        )
+        bf = tk.Frame(self.root, bg=p["bg"])
+        bf.pack(fill="x", padx=24, pady=6)
+        self.autostart_btn = RoundButton(bf, text="", bg_parent=p["bg"], fill=p["card"], text_color=p["text"], command=self.toggle_autostart, width=372, height=34, radius=17)
         self.autostart_btn.pack(pady=(0, 6))
         self.update_autostart_btn()
-
-        RoundButton(
-            btn_frame, text="Свернуть окно (эффекты останутся)", bg_parent=p["bg"],
-            fill=p["card"], text_color=p["muted"],
-            command=self.root.iconify, width=372, height=34, radius=17
-        ).pack()
+        RoundButton(bf, text="Свернуть окно (эффекты останутся)", bg_parent=p["bg"], fill=p["card"], text_color=p["muted"], command=self.root.iconify, width=372, height=34, radius=17).pack()
 
     def set_theme(self, theme_name):
-        self.config["theme"] = theme_name
-        self.config["custom_accent"] = ""
+        self.config["theme"], self.config["custom_accent"] = theme_name, ""
         self.save_config()
         self.build_ui()
 
     def pick_custom_accent(self):
-        color = colorchooser.askcolor(title="Свой цвет акцента интерфейса")[1]
+        color = colorchooser.askcolor(title="Свой цвет акцента")[1]
         if color:
             self.config["custom_accent"] = color
             self.save_config()
@@ -426,16 +289,14 @@ class ProIIIkaUtilites:
         color = colorchooser.askcolor(title="Выбор цвета шлейфа")[1]
         if color:
             self.config["trail_color"] = color
-            fg = "#09090B" if color.upper() == "#FFFFFF" else "#FFFFFF"
-            self.trail_color_btn.update_style(fill=color, text_color=fg)
+            self.trail_color_btn.update_style(fill=color, text_color="#09090B" if color.upper() == "#FFFFFF" else "#FFFFFF")
             self.save_config()
 
     def pick_click_color(self):
         color = colorchooser.askcolor(title="Выбор цвета кликов")[1]
         if color:
             self.config["click_color"] = color
-            fg = "#09090B" if color.upper() == "#FFFFFF" else "#FFFFFF"
-            self.click_color_btn.update_style(fill=color, text_color=fg)
+            self.click_color_btn.update_style(fill=color, text_color="#09090B" if color.upper() == "#FFFFFF" else "#FFFFFF")
             self.save_config()
 
     def sync_settings(self):
@@ -447,25 +308,21 @@ class ProIIIkaUtilites:
         self.save_config()
 
     def hsv_to_hex(self, h):
-        r = int((math.sin(h) * 0.5 + 0.5) * 255)
-        g = int((math.sin(h + 2.094) * 0.5 + 0.5) * 255)
-        b = int((math.sin(h + 4.188) * 0.5 + 0.5) * 255)
+        r, g, b = int((math.sin(h)*0.5+0.5)*255), int((math.sin(h+2.094)*0.5+0.5)*255), int((math.sin(h+4.188)*0.5+0.5)*255)
         return f"#{r:02x}{g:02x}{b:02x}"
 
-        def update_live_theme(self):
+    def update_live_theme(self):
         p = self.get_palette()
         live = p.get("live")
         self.bg_canvas.delete("snow")
         if live == "snow":
             for s in self.snowflakes:
-                s["y"] += s["s"]
-                s["x"] += s["dx"]
-                if s["y"] > 695:
-                    s["y"], s["x"] = -5, random.randint(0, 420)
-                self.bg_canvas.create_oval(s["x"] - s["r"], s["y"] - s["r"], s["x"] + s["r"], s["y"] + s["r"], fill="#E0F2FE", outline="", tags="snow")
+                s["y"], s["x"] = s["y"] + s["s"], s["x"] + s["dx"]
+                if s["y"] > 695: s["y"], s["x"] = -5, random.randint(0, 420)
+                self.bg_canvas.create_oval(s["x"]-s["r"], s["y"]-s["r"], s["x"]+s["r"], s["y"]+s["r"], fill="#E0F2FE", outline="", tags="snow")
         elif live == "pulse" and self.banner_canvas and self.banner_poly:
             self.pulse_phase += 0.08
-            v = int(90 + (math.sin(self.pulse_phase) * 0.5 + 0.5) * 165)
+            v = int(90 + (math.sin(self.pulse_phase)*0.5+0.5)*165)
             self.banner_canvas.itemconfig(self.banner_poly, outline=f"#{v:02x}{v:02x}{v:02x}", width=2)
 
     def draw_trail(self, x, y):
@@ -479,7 +336,7 @@ class ProIIIkaUtilites:
             for i in range(1, len(self.points)):
                 w = max(1, int(self.config["trail_width"] * (i / len(self.points))))
                 col = self.hsv_to_hex(self.hue - (len(self.points) - i) * 0.15) if self.config["rainbow_mode"] else self.config["trail_color"]
-                self.canvas.create_line(self.points[i - 1][0], self.points[i - 1][1], self.points[i][0], self.points[i][1], fill=col, width=w, capstyle=tk.ROUND)
+                self.canvas.create_line(self.points[i-1][0], self.points[i-1][1], self.points[i][0], self.points[i][1], fill=col, width=w, capstyle=tk.ROUND)
 
     def draw_ripples(self):
         res = []
@@ -487,15 +344,14 @@ class ProIIIkaUtilites:
             rp["r"] += 3.5
             if rp["r"] < rp["max_r"]:
                 r = rp["r"]
-                self.canvas.create_oval(rp["x"] - r, rp["y"] - r, rp["x"] + r, rp["y"] + r, outline=self.config["click_color"], width=max(1, int(3 * (1 - r / rp["max_r"]))))
+                self.canvas.create_oval(rp["x"]-r, rp["y"]-r, rp["x"]+r, rp["y"]+r, outline=self.config["click_color"], width=max(1, int(3*(1 - r/rp["max_r"]))))
                 res.append(rp)
         self.ripples = res
 
     def animate(self):
         pt = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(pt))
-        lmb = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000)
-        rmb = bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
+        lmb, rmb = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000), bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
         if self.config["click_enabled"] and ((lmb and not self.lmb_down) or (rmb and not self.rmb_down)):
             self.ripples.append({"x": pt.x, "y": pt.y, "r": 5, "max_r": self.config["click_radius"]})
         self.lmb_down, self.rmb_down = lmb, rmb
