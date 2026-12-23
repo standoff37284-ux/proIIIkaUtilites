@@ -434,21 +434,9 @@ class ProIIIkaUtilites:
                     self.spawn_burst(pt.x, pt.y, 24, 1.8, 6.0, col, random.randint(24, 40))
             self.lmb_down, self.rmb_down = lmb, rmb
             self.canvas.delete("all")
-          if self.config["trail_enabled"]:
-            col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["trail_color"]
-            if self.config.get("snow_particles", True):
-                if self.last_pos and math.hypot(pt.x - self.last_pos[0], pt.y - self.last_pos[1]) > 2:
-                    self.spawn_burst(pt.x, pt.y, max(1, self.config["trail_length"] // 22), 0.4, 2.0, col, random.randint(20, 35))
-            else:
-                self.points.append((pt.x, pt.y))
-                self.points = self.points[-self.config["trail_length"]:]
-                for i in range(1, len(self.points)):
-                    w = max(1, int(6 * (i / len(self.points))))
-                    c_seg = self.hsv_to_hex(self.hue - (len(self.points) - i) * 0.15) if self.config["rainbow_mode"] else col
-                     self.canvas.create_line(self.points[i-1][0], self.points[i-1][1], self.points[i][0], self.points[i][1], fill=c_seg, width=w, capstyle=tk.ROUND)
-         else:
-            self.points.clear()
-          self.last_pos = (pt.x, pt.y)
+          if self.config["trail_enabled"] and self.last_pos and math.hypot(pt.x - self.last_pos[0], pt.y - self.last_pos[1]) > 2: self.spawn_burst(pt.x, pt.y, max(1, self.config["trail_length"] // 22), 0.4, 2.0, self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["trail_color"], random.randint(20, 35))
+            self.last_pos = (pt.x, pt.y)
+
 
         alive = []
         for f in self.particles:
