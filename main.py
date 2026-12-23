@@ -66,6 +66,7 @@ def lerp_hex(c1, c2, t):
     r1, g1, b1 = int(c1[1:3], 16), int(c1[3:5], 16), int(c1[5:7], 16)
     r2, g2, b2 = int(c2[1:3], 16), int(c2[3:5], 16), int(c2[5:7], 16)
     return f"#{int(r1+(r2-r1)*t):02x}{int(g1+(g2-g1)*t):02x}{int(b1+(b2-b1)*t):02x}"
+
 class PillButton(tk.Canvas):
     def __init__(self, parent, text, bg_p, fill, fg, cmd, w=140, h=36, r=18, font=("Segoe UI", 9, "bold"), outline=""):
         super().__init__(parent, width=w, height=h, bg=bg_p, highlightthickness=0, cursor="hand2")
@@ -244,6 +245,7 @@ class ProIIIkaUtilites:
         frm = tk.Frame(self.ui_canvas, bg=p["card"])
         self.ui_canvas.create_window(self.W // 2, y + h // 2, window=frm, width=self.W - 68, height=h - 16)
         return frm
+
     def build_ui(self):
         for w in self.ui_canvas.winfo_children():
             w.destroy()
@@ -320,25 +322,21 @@ class ProIIIkaUtilites:
         ModernSwitch(r3, p["card"], p["glass"], p["accent"], self.config["rainbow_mode"], lambda v: self.set_cfg("rainbow_mode", v)).pack(side="right")
 
         tk.Label(c1, text="Интенсивность следа", font=("Segoe UI", 8), fg=p["muted"], bg=p["card"]).pack(anchor="w", pady=(4, 0))
-        ModernSlider(c1, p["card"], p["glass"], p["accent"], self.config["trail_length"], 10, 80, lambda v: self.set_cfg("trail_length", v), w=328).pack()
-
-        self.t_col_btn = PillButton(c1, "Цвет частиц / шлейфа", p["card"], self.config["trail_color"], self.get_fg(self.config["trail_color"]), self.pick_trail_col, w=328, h=30, r=15)
-        self.t_col_btn.pack(pady=(6, 0))
-
-        c2 = self.add_glass_card(470, 96, p)
-        r4 = tk.Frame(c2, bg=p["card"])
-        r4.pack(fill="x", pady=(4, 8))
-        tk.Label(r4, text="Взрыв снежинок при клике", font=("Segoe UI", 10, "bold"), fg=p["text"], bg=p["card"]).pack(side="left")
-        ModernSwitch(r4, p["card"], p["glass"], p["accent"], self.config["click_enabled"], lambda v: self.set_cfg("click_enabled", v)).pack(side="right")
-        self.c_col_btn = PillButton(c2, "Цвет взрыва при клике", p["card"], self.config["click_color"], self.get_fg(self.config["click_color"]), self.pick_click_col, w=328, h=30, r=15)
-        self.c_col_btn.pack()
-
-        bot = tk.Frame(self.ui_canvas, bg=p["bg"])
-        self.ui_canvas.create_window(self.W // 2, 605, window=bot, width=self.W - 44, height=40)
-        self.auto_btn = PillButton(bot, "", p["bg"], p["glass"], p["text"], self.toggle_autostart, w=self.W - 44, h=38, r=19, outline=p["border"])
-        self.auto_btn.pack()
-        self.refresh_autostart()
-
+ModernSlider(c1, p["card"], p["glass"], p["accent"], self.config["trail_length"], 10, 80, lambda v: self.set_cfg("trail_length", v), w=328).pack()
+self.t_col_btn = PillButton(c1, "Цвет частиц / шлейфа", p["card"], self.config["trail_color"], self.get_fg(self.config["trail_color"]), self.pick_trail_col, w=328, h=30, r=15)
+self.t_col_btn.pack(pady=(6, 0))
+c2 = self.add_glass_card(470, 96, p)
+r4 = tk.Frame(c2, bg=p["card"])
+r4.pack(fill="x", pady=(4, 8))
+tk.Label(r4, text="Взрыв снежинок при клике", font=("Segoe UI", 10, "bold"), fg=p["text"], bg=p["card"]).pack(side="left")
+ModernSwitch(r4, p["card"], p["glass"], p["accent"], self.config["click_enabled"], lambda v: self.set_cfg("click_enabled", v)).pack(side="right")
+self.c_col_btn = PillButton(c2, "Цвет взрыва при клике", p["card"], self.config["click_color"], self.get_fg(self.config["click_color"]), self.pick_click_col, w=328, h=30, r=15)
+self.c_col_btn.pack()
+bot = tk.Frame(self.ui_canvas, bg=p["bg"])
+self.ui_canvas.create_window(self.W // 2, 605, window=bot, width=self.W - 44, height=40)
+self.auto_btn = PillButton(bot, "", p["bg"], p["glass"], p["text"], self.toggle_autostart, w=self.W - 44, h=38, r=19, outline=p["border"])
+self.auto_btn.pack()
+self.refresh_autostart()```python
     def minimize_win(self):
         self.root.overrideredirect(False)
         self.root.iconify()
@@ -425,18 +423,30 @@ class ProIIIkaUtilites:
             self.ui_canvas.itemconfig(self.card_items[0], outline=f"#{v:02x}{v:02x}{v:02x}")
 
     def animate(self):
-            pt = wintypes.POINT()
-            user32.GetCursorPos(ctypes.byref(pt))
-            lmb, rmb = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000), bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
-            self.hue += 0.12
-            if self.config["click_enabled"] and ((lmb and not self.lmb_down) or (rmb and not self.rmb_down)):
-                    col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["click_color"]
-                    self.spawn_burst(pt.x, pt.y, 24, 1.8, 6.0, col, random.randint(24, 40))
-            self.lmb_down, self.rmb_down = lmb, rmb
-            self.canvas.delete("all")
-          if self.config["trail_enabled"] and self.last_pos and math.hypot(pt.x - self.last_pos[0], pt.y - self.last_pos[1]) > 2: self.spawn_burst(pt.x, pt.y, max(1, self.config["trail_length"] // 22), 0.4, 2.0, self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["trail_color"], random.randint(20, 35))
-            self.last_pos = (pt.x, pt.y)
-
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        lmb, rmb = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000), bool(user32.GetAsyncKeyState(VK_RBUTTON) & 0x8000)
+        self.hue += 0.12
+        if self.config["click_enabled"] and ((lmb and not self.lmb_down) or (rmb and not self.rmb_down)):
+            col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["click_color"]
+            self.spawn_burst(pt.x, pt.y, 24, 1.8, 6.0, col, random.randint(24, 40))
+        self.lmb_down, self.rmb_down = lmb, rmb
+        self.canvas.delete("all")
+        if self.config["trail_enabled"]:
+            col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["trail_color"]
+            if self.config.get("snow_particles", True):
+                if self.last_pos and math.hypot(pt.x - self.last_pos[0], pt.y - self.last_pos[1]) > 2:
+                    self.spawn_burst(pt.x, pt.y, max(1, self.config["trail_length"] // 22), 0.4, 2.0, col, random.randint(20, 35))
+            else:
+                self.points.append((pt.x, pt.y))
+                self.points = self.points[-self.config["trail_length"]:]
+                for i in range(1, len(self.points)):
+                    w = max(1, int(6 * (i / len(self.points))))
+                    c_seg = self.hsv_to_hex(self.hue - (len(self.points) - i) * 0.15) if self.config["rainbow_mode"] else col
+                    self.canvas.create_line(self.points[i-1][0], self.points[i-1][1], self.points[i][0], self.points[i][1], fill=c_seg, width=w, capstyle=tk.ROUND)
+        else:
+            self.points.clear()
+        self.last_pos = (pt.x, pt.y)
 
         alive = []
         for f in self.particles:
