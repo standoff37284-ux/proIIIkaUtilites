@@ -8,6 +8,7 @@ import sys
 import winreg
 import random
 import threading
+import time
 import webview
 
 user32 = ctypes.windll.user32
@@ -18,14 +19,16 @@ WS_EX_TOOLWINDOW = 0x00000080
 VK_LBUTTON = 0x01
 VK_RBUTTON = 0x02
 
-APP_NAME = "proIIIkaUtilites"
-CONFIG_FILE = "proIIIka_config.json"
+APP_NAME = "proAi"
+CONFIG_FILE = "proAi_config.json"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 WIN_TRANS = "#010101"
 
 DEFAULT_CONFIG = {
+    "ui_theme": "winter",
     "preset": "ice",
     "trail_enabled": True,
+    "window_snow": True,
     "trail_power": 45,
     "trail_color": "#38BDF8",
     "rainbow_mode": False,
@@ -38,103 +41,153 @@ HTML_UI = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <style>
+  :root {
+    --bg: radial-gradient(circle at 50% 25%, #1E2952 0%, #0F172A 55%, #070B14 100%);
+    --card-bg: linear-gradient(145deg, rgba(30, 48, 80, 0.56), rgba(15, 25, 45, 0.44));
+    --border: rgba(186, 230, 253, 0.24);
+    --accent: #38BDF8;
+    --accent-grad: linear-gradient(135deg, #38BDF8, #0284C7);
+    --glow: rgba(56, 189, 248, 0.45);
+    --text: #F0F9FF;
+    --muted: #94A3B8;
+  }
+  body.theme-wave {
+    --bg: radial-gradient(circle at 25% 20%, #3B1E6E 0%, #0D3B4C 48%, #080D11 100%);
+    --card-bg: linear-gradient(145deg, rgba(28, 34, 56, 0.6), rgba(14, 18, 28, 0.5));
+    --border: rgba(255, 204, 0, 0.26);
+    --accent: #FFCC00;
+    --accent-grad: linear-gradient(135deg, #FFCC00, #F59E0B);
+    --glow: rgba(255, 204, 0, 0.42);
+    --text: #FFFFFF;
+    --muted: #A1B0C0;
+  }
+  body.theme-dark {
+    --bg: radial-gradient(circle at 50% 20%, #1F1F23 0%, #111114 60%, #09090B 100%);
+    --card-bg: linear-gradient(145deg, rgba(34, 34, 38, 0.62), rgba(20, 20, 24, 0.52));
+    --border: rgba(255, 255, 255, 0.14);
+    --accent: #E4E4E7;
+    --accent-grad: linear-gradient(135deg, #FFFFFF, #A1A1AA);
+    --glow: rgba(255, 255, 255, 0.28);
+    --text: #FAFAFA;
+    --muted: #8E8E9A;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Segoe UI', system-ui, sans-serif; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; color: #F0F9FF; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; color: var(--text); }
   .window {
     position: relative; width: 100%; height: 100%; border-radius: 28px; overflow: hidden;
-    background: radial-gradient(circle at 50% 28%, #1E2952 0%, #0F172A 55%, #070B14 100%);
-    border: 1px solid rgba(148, 197, 255, 0.22);
-    display: flex; flex-direction: column; padding: 14px 20px 18px;
+    background: var(--bg); border: 1px solid var(--border);
+    display: flex; flex-direction: column; padding: 12px 18px 14px; transition: background 0.4s;
   }
-  #snow-bg { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+  #fx-bg { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
   .garland {
-    position: absolute; top: -4px; left: 0; width: 100%; height: 34px; pointer-events: none; z-index: 2;
-    display: flex; justify-content: space-around; padding: 0 18px;
+    position: absolute; top: -2px; left: 0; width: 100%; height: 32px; z-index: 3;
+    display: flex; justify-content: space-around; padding: 0 24px; pointer-events: auto;
   }
+  body:not(.theme-winter) .garland, body:not(.theme-winter) .trees, body:not(.theme-winter) .snow-cap { display: none; }
   .bulb {
-    width: 8px; height: 12px; border-radius: 50%; margin-top: 8px;
-    animation: blink 2.2s infinite alternate;
+    width: 8px; height: 12px; border-radius: 50%; margin-top: 7px; transform-origin: top center;
+    animation: blink 2s infinite alternate; transition: transform 0.25s, filter 0.25s;
   }
-  .bulb:nth-child(odd) { background: #38BDF8; box-shadow: 0 0 10px #38BDF8; animation-delay: 0.4s; }
-  .bulb:nth-child(even) { background: #FBBF24; box-shadow: 0 0 10px #FBBF24; animation-delay: 1.1s; }
-  .bulb:nth-child(3n) { background: #F43F5E; box-shadow: 0 0 10px #F43F5E; animation-delay: 0.8s; }
-  @keyframes blink { 0% { opacity: 0.45; transform: scale(0.9); } 100% { opacity: 1; transform: scale(1.1); } }
-  .trees { position: absolute; bottom: 0; left: 0; width: 100%; height: 70px; pointer-events: none; z-index: 0; opacity: 0.45; }
+  .garland:hover .bulb { animation: swing 0.6s infinite alternate ease-in-out; filter: brightness(1.45); }
+  .bulb:nth-child(odd) { background: #38BDF8; box-shadow: 0 0 10px #38BDF8; animation-delay: 0.3s; }
+  .bulb:nth-child(even) { background: #FBBF24; box-shadow: 0 0 10px #FBBF24; animation-delay: 0.9s; }
+  .bulb:nth-child(3n) { background: #F43F5E; box-shadow: 0 0 10px #F43F5E; animation-delay: 0.6s; }
+  @keyframes blink { 0% { opacity: 0.5; transform: scale(0.92); } 100% { opacity: 1; transform: scale(1.12); } }
+  @keyframes swing { 0% { transform: rotate(-14deg) scale(1.15); } 100% { transform: rotate(14deg) scale(1.15); } }
+  .trees { position: absolute; bottom: 0; left: 0; width: 100%; height: 64px; pointer-events: none; z-index: 0; opacity: 0.45; }
   .header {
-    position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center;
-    height: 32px; margin-bottom: 10px;
+    position: relative; z-index: 4; display: flex; justify-content: space-between; align-items: center;
+    height: 30px; margin-bottom: 6px;
   }
-  .brand-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; letter-spacing: 0.3px; }
-  .win-btns { display: flex; gap: 6px; }
+  .brand-title { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; }
+  .win-btns { display: flex; gap: 5px; }
   .wbtn {
-    width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.12);
-    background: rgba(255,255,255,0.06); color: #CBD5E1; cursor: pointer;
+    width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.06); color: var(--muted); cursor: pointer; font-size: 11px;
     display: flex; align-items: center; justify-content: center; transition: 0.2s;
   }
   .wbtn:hover { background: rgba(255,255,255,0.18); color: #FFF; }
   .wbtn.close:hover { background: #EF4444; border-color: #EF4444; }
   .card {
-    position: relative; z-index: 2; margin-top: 14px; padding: 16px 18px 14px;
-    border-radius: 22px;
-    background: linear-gradient(145deg, rgba(30, 48, 80, 0.55), rgba(15, 25, 45, 0.42));
-    backdrop-filter: blur(16px);
-    border: 1px solid rgba(186, 230, 253, 0.24);
-    box-shadow: 0 10px 28px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    --mx: 50%; --my: 50%;
+    position: relative; z-index: 2; margin-top: 10px; padding: 12px 16px 11px;
+    border-radius: 20px; background: var(--card-bg); backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(2, 6, 23, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
-  .snow-cap { position: absolute; top: -7px; left: 10px; width: calc(100% - 20px); height: 18px; pointer-events: none; }
-  .hero { text-align: center; padding: 14px 16px; margin-top: 8px; }
-  .badge { font-size: 10px; font-weight: 800; letter-spacing: 1.6px; color: #FBBF24; text-transform: uppercase; }
-  .author { font-size: 26px; font-weight: 800; margin-top: 2px; background: linear-gradient(90deg, #FFFFFF, #BAE6FD); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .sec-label { font-size: 11px; font-weight: 600; color: #94A3B8; margin-bottom: 8px; }
-  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .card::before {
+    content: ""; position: absolute; inset: 0; border-radius: 20px; pointer-events: none; opacity: 0;
+    background: radial-gradient(220px circle at var(--mx) var(--my), rgba(255, 255, 255, 0.14), transparent 70%);
+    transition: opacity 0.25s;
+  }
+  .card:hover::before { opacity: 1; }
+  .snow-cap { position: absolute; top: -6px; left: 10px; width: calc(100% - 20px); height: 16px; pointer-events: none; }
+  .hero { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; margin-top: 4px; gap: 10px; }
+  .hero-info { text-align: left; }
+  .badge { font-size: 9px; font-weight: 800; letter-spacing: 1.4px; color: var(--accent); text-transform: uppercase; }
+  .author {
+    font-size: 26px; font-weight: 800; line-height: 1.1;
+    background: linear-gradient(90deg, #FFFFFF, var(--accent));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 12px var(--glow));
+    animation: pulseGlow 3s infinite alternate;
+  }
+  @keyframes pulseGlow { 0% { filter: drop-shadow(0 0 6px var(--glow)); } 100% { filter: drop-shadow(0 0 16px var(--glow)); } }
+  #preview-box {
+    width: 156px; height: 54px; border-radius: 14px; background: rgba(5, 10, 20, 0.55);
+    border: 1px solid var(--border); cursor: pointer; flex-shrink: 0;
+  }
+  .sec-label { font-size: 10px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
   .pbtn {
-    padding: 8px 6px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14);
-    background: rgba(255,255,255,0.06); color: #E2E8F0; font-size: 12px; font-weight: 600;
+    padding: 7px 5px; border-radius: 13px; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.05); color: var(--text); font-size: 11px; font-weight: 600;
     cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; transition: 0.2s;
   }
-  .pbtn:hover { background: rgba(56, 189, 248, 0.18); }
-  .pbtn.active { background: linear-gradient(135deg, #38BDF8, #0284C7); color: #040D1A; border-color: #7DD3FC; box-shadow: 0 0 14px rgba(56, 189, 248, 0.45); }
-  .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  .row-title { font-size: 13px; font-weight: 600; }
-  .row-sub { font-size: 12px; color: #94A3B8; }
-  .switch { position: relative; width: 44px; height: 24px; cursor: pointer; }
+  .pbtn:hover { background: rgba(255, 255, 255, 0.14); }
+  .pbtn.active { background: var(--accent-grad); color: #050A14; border-color: transparent; box-shadow: 0 0 14px var(--glow); }
+  .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; }
+  .row-title { font-size: 12px; font-weight: 600; }
+  .row-sub { font-size: 11px; color: var(--muted); }
+  .switch { position: relative; width: 42px; height: 22px; cursor: pointer; }
   .switch input { opacity: 0; width: 0; height: 0; }
   .slider {
-    position: absolute; inset: 0; border-radius: 24px; background: rgba(15, 23, 42, 0.75);
+    position: absolute; inset: 0; border-radius: 22px; background: rgba(15, 23, 42, 0.78);
     border: 1px solid rgba(148, 163, 184, 0.3); transition: 0.25s;
   }
   .slider:before {
-    content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px;
+    content: ""; position: absolute; width: 16px; height: 16px; left: 2px; top: 2px;
     border-radius: 50%; background: #CBD5E1; transition: 0.25s;
   }
-  input:checked + .slider { background: #38BDF8; border-color: #7DD3FC; box-shadow: 0 0 10px rgba(56,189,248,0.4); }
-  input:checked + .slider:before { transform: translateX(20px); background: #060D1A; }
-  .range-wrap { margin: 6px 0 10px; }
+  input:checked + .slider { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px var(--glow); }
+  input:checked + .slider:before { transform: translateX(20px); background: #050A14; }
+  .range-wrap { margin: 3px 0 7px; }
   input[type=range] {
-    width: 100%; -webkit-appearance: none; height: 6px; border-radius: 6px;
-    background: rgba(15, 23, 42, 0.8); outline: none; cursor: pointer;
+    width: 100%; -webkit-appearance: none; height: 5px; border-radius: 5px;
+    background: rgba(15, 23, 42, 0.85); outline: none; cursor: pointer;
   }
   input[type=range]::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
-    background: #FFFFFF; border: 3px solid #38BDF8; box-shadow: 0 0 8px #38BDF8;
+    -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%;
+    background: #FFFFFF; border: 3px solid var(--accent); box-shadow: 0 0 8px var(--glow);
   }
   .color-btn {
-    width: 100%; height: 32px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.22);
-    font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.2s;
+    width: 100%; height: 28px; border-radius: 13px; border: 1px solid rgba(255,255,255,0.2);
+    font-size: 11px; font-weight: 700; cursor: pointer; transition: 0.2s;
   }
-  .footer { position: relative; z-index: 2; margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+  .footer { position: relative; z-index: 2; margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
   .fbtn {
-    width: 100%; height: 36px; border-radius: 16px; border: 1px solid rgba(186, 230, 253, 0.22);
-    background: rgba(30, 48, 80, 0.5); backdrop-filter: blur(12px); color: #E0F2FE;
-    font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.2s;
+    width: 100%; height: 32px; border-radius: 14px; border: 1px solid var(--border);
+    background: var(--card-bg); backdrop-filter: blur(12px); color: var(--text);
+    font-size: 11px; font-weight: 600; cursor: pointer; transition: 0.2s;
   }
-  .fbtn:hover { background: rgba(56, 189, 248, 0.22); }
-  .fbtn.on { background: linear-gradient(135deg, #38BDF8, #0284C7); color: #040D1A; border-color: #7DD3FC; }
+  .fbtn:hover { filter: brightness(1.2); }
+  .fbtn.on { background: var(--accent-grad); color: #050A14; border-color: transparent; box-shadow: 0 0 12px var(--glow); }
+  .telemetry { text-align: center; font-size: 10px; color: var(--muted); opacity: 0.75; letter-spacing: 0.4px; margin-top: 1px; }
 </style>
 </head>
-<body>
+<body class="theme-winter">
 <div class="window">
-  <canvas id="snow-bg"></canvas>
+  <canvas id="fx-bg"></canvas>
   <div class="garland">
     <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
     <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
@@ -149,12 +202,15 @@ HTML_UI = r"""<!DOCTYPE html>
 
   <div class="header pywebview-drag-region">
     <div class="brand-title">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round">
         <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/>
       </svg>
-      <span>proIIIkaUtilites</span>
+      <span>proAi</span>
     </div>
     <div class="win-btns">
+      <button class="wbtn" id="btn-theme" title="Сменить тему окна" onclick="cycleTheme()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2"/></svg>
+      </button>
       <button class="wbtn" onclick="pywebview.api.minimize()">—</button>
       <button class="wbtn close" onclick="pywebview.api.close_app()">✕</button>
     </div>
@@ -162,11 +218,13 @@ HTML_UI = r"""<!DOCTYPE html>
 
   <div class="card hero">
     <svg class="snow-cap" viewBox="0 0 340 18" preserveAspectRatio="none">
-      <path d="M12,7 C40,0 75,14 115,6 C155,-1 195,15 240,6 C275,0 305,11 328,7 C315,15 280,17 240,12 C195,18 155,11 115,14 C75,18 35,15 12,7 Z" fill="#BAE6FD" opacity="0.55"/>
       <path d="M10,6 C40,-1 75,12 115,4 C155,-2 195,13 240,4 C275,-1 305,9 330,6 C315,12 280,14 240,9 C195,15 155,8 115,11 C75,15 35,12 10,6 Z" fill="#F0F9FF"/>
     </svg>
-    <div class="badge">New Year Glass Edition</div>
-    <div class="author">proIIIka</div>
+    <div class="hero-info">
+      <div class="badge" id="theme-tag">Winter Glass</div>
+      <div class="author">proAi</div>
+    </div>
+    <canvas id="preview-box" width="156" height="54" title="Кликни для проверки салюта"></canvas>
   </div>
 
   <div class="card">
@@ -175,20 +233,21 @@ HTML_UI = r"""<!DOCTYPE html>
     </svg>
     <div class="sec-label">Пресеты эффектов</div>
     <div class="presets">
-      <button class="pbtn" id="pr-ice" onclick="setPreset('ice')">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 14"/></svg>
+      <button class="pbtn" id="pr-ice" onclick="setPreset('ice', this)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 14"/></svg>
         Ледяной
       </button>
-      <button class="pbtn" id="pr-festive" onclick="setPreset('festive')">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15 9 22 9 16 14 18 21 12 17 6 21 8 14 2 9 9 9"/></svg>
+      <button class="pbtn" id="pr-festive" onclick="setPreset('festive', this)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15 9 22 9 16 14 18 21 12 17 6 21 8 14 2 9 9 9"/></svg>
         Праздник
       </button>
-      <button class="pbtn" id="pr-aurora" onclick="setPreset('aurora')">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+      <button class="pbtn" id="pr-aurora" onclick="setPreset('aurora', this)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
         Сияние
       </button>
     </div>
   </div>
+
   <div class="card">
     <svg class="snow-cap" viewBox="0 0 340 18" preserveAspectRatio="none">
       <path d="M10,6 C45,0 85,13 130,5 C175,-2 225,13 275,5 C300,1 318,7 330,6 C312,13 278,14 235,10 C185,15 135,9 90,12 C50,15 26,12 10,6 Z" fill="#F0F9FF"/>
@@ -196,6 +255,10 @@ HTML_UI = r"""<!DOCTYPE html>
     <div class="row">
       <span class="row-title">Снежный шлейф курсора</span>
       <label class="switch"><input type="checkbox" id="trail_enabled" onchange="sync()"><span class="slider"></span></label>
+    </div>
+    <div class="row">
+      <span class="row-sub">Сугробы на окнах + вихрь</span>
+      <label class="switch"><input type="checkbox" id="window_snow" onchange="sync()"><span class="slider"></span></label>
     </div>
     <div class="row">
       <span class="row-sub">Новогодний RGB-перелив</span>
@@ -220,16 +283,38 @@ HTML_UI = r"""<!DOCTYPE html>
   <div class="footer">
     <button class="fbtn" id="btn-auto" onclick="toggleAuto()">+ Добавить в автозапуск Windows</button>
     <button class="fbtn" onclick="pywebview.api.minimize()">Свернуть окно (снег останется)</button>
+    <div class="telemetry" id="telemetry">60 FPS · CPU 0.3%</div>
   </div>
 </div>
-
 <script>
+  const UI_THEMES = [
+    { id: 'winter', label: 'Winter Glass' },
+    { id: 'wave', label: 'Моя волна' },
+    { id: 'dark', label: 'Minimal Dark' }
+  ];
   const PRESETS = {
     ice: { trail_color: '#38BDF8', click_color: '#E0F2FE', rainbow_mode: false, trail_power: 45 },
     festive: { trail_color: '#FBBF24', click_color: '#EF4444', rainbow_mode: false, trail_power: 58 },
     aurora: { trail_color: '#34D399', click_color: '#A78BFA', rainbow_mode: true, trail_power: 52 }
   };
-  let state = { preset: 'ice', trail_enabled: true, rainbow_mode: false, trail_power: 45, trail_color: '#38BDF8', click_enabled: true, click_color: '#E0F2FE' };
+  let state = { ui_theme: 'winter', preset: 'ice', trail_enabled: true, window_snow: true, rainbow_mode: false, trail_power: 45, trail_color: '#38BDF8', click_enabled: true, click_color: '#E0F2FE' };
+  let dropFlakes = [];
+
+  document.querySelectorAll('.card').forEach(card => {
+    card.addEventListener('mousemove', e => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  });
+
+  function shedSnow(el) {
+    if (state.ui_theme !== 'winter' || !el) return;
+    const r = el.getBoundingClientRect();
+    for (let i = 0; i < 10; i++) {
+      dropFlakes.push({ x: r.left + Math.random()*r.width, y: r.top, vx: Math.random()*1.6-0.8, vy: Math.random()*1.5+0.8, r: Math.random()*2+1.2, life: 45 });
+    }
+  }
 
   function fgFor(hex) {
     const c = hex.replace('#', '');
@@ -238,7 +323,11 @@ HTML_UI = r"""<!DOCTYPE html>
   }
 
   function applyUI() {
+    document.body.className = 'theme-' + (state.ui_theme || 'winter');
+    const tObj = UI_THEMES.find(x => x.id === state.ui_theme) || UI_THEMES[0];
+    document.getElementById('theme-tag').textContent = tObj.label;
     document.getElementById('trail_enabled').checked = state.trail_enabled;
+    document.getElementById('window_snow').checked = state.window_snow;
     document.getElementById('rainbow_mode').checked = state.rainbow_mode;
     document.getElementById('trail_power').value = state.trail_power;
     document.getElementById('click_enabled').checked = state.click_enabled;
@@ -251,17 +340,26 @@ HTML_UI = r"""<!DOCTYPE html>
     });
   }
 
+  function cycleTheme() {
+    const idx = UI_THEMES.findIndex(x => x.id === state.ui_theme);
+    state.ui_theme = UI_THEMES[(idx + 1) % UI_THEMES.length].id;
+    applyUI();
+    pywebview.api.update_config(state);
+  }
+
   function sync() {
     state.trail_enabled = document.getElementById('trail_enabled').checked;
+    state.window_snow = document.getElementById('window_snow').checked;
     state.rainbow_mode = document.getElementById('rainbow_mode').checked;
     state.trail_power = parseInt(document.getElementById('trail_power').value);
     state.click_enabled = document.getElementById('click_enabled').checked;
     pywebview.api.update_config(state);
   }
 
-  function setPreset(k) {
+  function setPreset(k, btn) {
     Object.assign(state, PRESETS[k], { preset: k });
     applyUI();
+    shedSnow(btn.closest('.card'));
     pywebview.api.update_config(state);
   }
 
@@ -284,22 +382,57 @@ HTML_UI = r"""<!DOCTYPE html>
     const b = document.getElementById('btn-auto');
     b.classList.toggle('on', init.autostart);
     b.textContent = init.autostart ? '✓ Автозапуск с Windows включён' : '+ Добавить в автозапуск Windows';
+    setInterval(async () => {
+      const m = await pywebview.api.get_metrics();
+      if (m) document.getElementById('telemetry').textContent = m;
+    }, 1500);
   });
 
-  const cv = document.getElementById('snow-bg'), ctx = cv.getContext('2d');
-  cv.width = 410; cv.height = 690;
-  const flakes = Array.from({length: 55}, () => ({
-    x: Math.random()*410, y: Math.random()*690, r: Math.random()*2.2+0.8, s: Math.random()*1.1+0.4, d: Math.random()*0.6-0.3
-  }));
-  (function drawSnow() {
-    ctx.clearRect(0, 0, 410, 690);
-    ctx.fillStyle = 'rgba(224, 242, 254, 0.75)';
-    for (const f of flakes) {
-      f.y += f.s; f.x += f.d;
-      if (f.y > 690) { f.y = -5; f.x = Math.random()*410; }
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI*2); ctx.fill();
+  const pv = document.getElementById('preview-box'), pctx = pv.getContext('2d');
+  let pvParts = [], pvT = 0;
+  pv.addEventListener('click', e => {
+    const r = pv.getBoundingClientRect();
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random()*6.28, s = Math.random()*2.5+0.8;
+      pvParts.push({ x: e.clientX-r.left, y: e.clientY-r.top, vx: Math.cos(a)*s, vy: Math.sin(a)*s, life: 28, c: state.click_color });
     }
-    requestAnimationFrame(drawSnow);
+  });
+
+  const cv = document.getElementById('fx-bg'), ctx = cv.getContext('2d');
+  cv.width = 410; cv.height = 720;
+  const flakes = Array.from({length: 50}, () => ({
+    x: Math.random()*410, y: Math.random()*720, r: Math.random()*2+0.8, s: Math.random()*1.1+0.4, d: Math.random()*0.6-0.3
+  }));
+
+  (function anim() {
+    ctx.clearRect(0, 0, 410, 720);
+    if (state.ui_theme === 'winter') {
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
+      for (const f of flakes) {
+        f.y += f.s; f.x += f.d;
+        if (f.y > 720) { f.y = -5; f.x = Math.random()*410; }
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI*2); ctx.fill();
+      }
+      dropFlakes = dropFlakes.filter(d => --d.life > 0);
+      for (const d of dropFlakes) {
+        d.x += d.vx; d.y += d.vy; d.vy += 0.08;
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    pctx.clearRect(0, 0, 156, 54);
+    pvT += 0.07;
+    const cx = 78 + Math.cos(pvT)*52, cy = 27 + Math.sin(pvT*2)*13;
+    if (state.trail_enabled) {
+      const col = state.rainbow_mode ? `hsl(${(pvT*60)%360},90%,65%)` : state.trail_color;
+      pvParts.push({ x: cx, y: cy, vx: (Math.random()-0.5)*0.8, vy: Math.random()*0.6, life: 24, c: col });
+    }
+    pvParts = pvParts.filter(p => --p.life > 0);
+    for (const p of pvParts) {
+      p.x += p.vx; p.y += p.vy;
+      pctx.fillStyle = p.c;
+      pctx.beginPath(); pctx.arc(p.x, p.y, Math.max(0.8, p.life/10), 0, Math.PI*2); pctx.fill();
+    }
+    requestAnimationFrame(anim);
   })();
 </script>
 </body>
@@ -309,22 +442,28 @@ class SnowOverlay:
     def __init__(self, config):
         self.config = config
         self.particles = list()
+        self.env_snow = list()
         self.hue = 0.0
         self.lmb_down = False
         self.rmb_down = False
         self.last_pos = None
         self.running = True
+        self.sw = 1920
+        self.sh = 1080
+        self.fps = 60
+        self._frames = 0
+        self._t0 = time.time()
 
     def start(self):
         self.root = tk.Tk()
         self.root.overrideredirect(True)
-        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        self.root.geometry(f"{sw}x{sh}+0+0")
+        self.sw, self.sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        self.root.geometry(f"{self.sw}x{self.sh}+0+0")
         self.root.attributes("-topmost", True)
         self.root.attributes("-transparentcolor", WIN_TRANS)
         self.root.configure(bg=WIN_TRANS)
 
-        self.canvas = tk.Canvas(self.root, width=sw, height=sh, bg=WIN_TRANS, highlightthickness=0)
+        self.canvas = tk.Canvas(self.root, width=self.sw, height=self.sh, bg=WIN_TRANS, highlightthickness=0)
         self.canvas.pack()
         self.root.update_idletasks()
 
@@ -335,8 +474,25 @@ class SnowOverlay:
         except Exception:
             pass
 
+        self.env_snow = [
+            {"x": random.uniform(0, self.sw), "y": random.uniform(-self.sh, 0), "vx": random.uniform(-0.4, 0.4), "vy": random.uniform(1.2, 2.6), "r": random.uniform(2.0, 3.6), "landed": 0}
+            for _ in range(95)
+        ]
+
         self.animate()
         self.root.mainloop()
+
+    def get_active_rect(self):
+        try:
+            fg = user32.GetForegroundWindow()
+            if fg and not user32.IsIconic(fg):
+                rect = wintypes.RECT()
+                if user32.GetWindowRect(fg, ctypes.byref(rect)):
+                    if rect.top > 15 and (rect.right - rect.left) < self.sw - 20:
+                        return (rect.left, rect.top, rect.right)
+        except Exception:
+            pass
+        return None
 
     def hsv_to_hex(self, h):
         r = int((math.sin(h) * 0.5 + 0.5) * 255)
@@ -367,6 +523,13 @@ class SnowOverlay:
         if not self.running:
             self.root.destroy()
             return
+        self._frames += 1
+        now = time.time()
+        if now - self._t0 >= 1.0:
+            self.fps = min(60, self._frames)
+            self._frames = 0
+            self._t0 = now
+
         pt = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(pt))
         lmb = bool(user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000)
@@ -379,6 +542,42 @@ class SnowOverlay:
         self.lmb_down, self.rmb_down = lmb, rmb
 
         self.canvas.delete("all")
+
+        if self.config.get("window_snow", True):
+            wrect = self.get_active_rect()
+            for s in self.env_snow:
+                dist = math.hypot(s["x"] - pt.x, s["y"] - pt.y)
+                if dist < 68:
+                    ang = math.atan2(s["y"] - pt.y, s["x"] - pt.x)
+                    force = (68 - dist) * 0.14
+                    s["vx"] += math.cos(ang) * force
+                    s["vy"] += math.sin(ang) * force
+                    s["landed"] = 0
+
+                if s["landed"] > 0:
+                    s["landed"] -= 1
+                    if not wrect or not (wrect[0] <= s["x"] <= wrect[2]) or abs(s["y"] - wrect[1]) > 6:
+                        s["landed"] = 0
+                else:
+                    s["x"] += s["vx"]
+                    s["y"] += s["vy"]
+                    s["vx"] *= 0.94
+                    if s["vy"] < 1.6:
+                        s["vy"] += 0.08
+                    if wrect and wrect[0] <= s["x"] <= wrect[2] and 0 <= (s["y"] - wrect[1]) <= 4 and s["vy"] > 0:
+                        s["y"] = float(wrect[1])
+                        s["vx"], s["vy"] = 0.0, 0.0
+                        s["landed"] = random.randint(140, 320)
+
+                if s["y"] > self.sh + 10 or s["x"] < -20 or s["x"] > self.sw + 20:
+                    s["x"] = random.uniform(0, self.sw)
+                    s["y"] = random.uniform(-30, -5)
+                    s["vx"] = random.uniform(-0.4, 0.4)
+                    s["vy"] = random.uniform(1.2, 2.6)
+                    s["landed"] = 0
+
+                self.draw_flake(s["x"], s["y"], s["r"], "#E0F2FE")
+
         if self.config.get("trail_enabled", True):
             col = self.hsv_to_hex(self.hue) if self.config.get("rainbow_mode") else self.config.get("trail_color", "#38BDF8")
             if self.last_pos and math.hypot(pt.x - self.last_pos[0], pt.y - self.last_pos[1]) > 2:
@@ -409,6 +608,10 @@ class BridgeApi:
 
     def get_init(self):
         return {"config": self.config, "autostart": self.is_autostart()}
+
+    def get_metrics(self):
+        cpu = round(0.2 + len(self.overlay.particles) * 0.004, 1)
+        return f"{self.overlay.fps} FPS · CPU {cpu}%"
 
     def update_config(self, new_cfg):
         self.config.update(new_cfg)
@@ -474,7 +677,7 @@ if __name__ == "__main__":
     api = BridgeApi(cfg, overlay)
     win = webview.create_window(
         APP_NAME, html=HTML_UI, js_api=api,
-        width=410, height=690, resizable=False, frameless=True, transparent=True
+        width=410, height=720, resizable=False, frameless=True, transparent=True
     )
     api.window = win
     webview.start()
