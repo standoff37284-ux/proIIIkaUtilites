@@ -433,7 +433,7 @@ class ProIIIkaUtilites:
                     col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["click_color"]
                     self.spawn_burst(pt.x, pt.y, 24, 1.8, 6.0, col, random.randint(24, 40))
             self.lmb_down, self.rmb_down = lmb, rmb
-                    self.canvas.delete("all")
+            self.canvas.delete("all")
          if self.config["trail_enabled"]:
             col = self.hsv_to_hex(self.hue) if self.config["rainbow_mode"] else self.config["trail_color"]
             if self.config.get("snow_particles", True):
